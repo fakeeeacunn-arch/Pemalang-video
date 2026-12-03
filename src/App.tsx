@@ -564,7 +564,7 @@ export default function App() {
       {/* Opening Mystery Hook Banner above Subtitles (Era 1 Hook Sentences) */}
       {started && eraIndex === 0 && activeSentenceIndex <= 1 && (
         <div className="pointer-events-none fixed right-4 bottom-[188px] left-4 z-20 flex justify-center sm:bottom-[198px]">
-          <div className="animate-cta-reveal max-w-md rounded-xl border border-[#ffd23f]/55 bg-[#061822]/94 px-4 py-2 text-center shadow-2xl">
+          <div className="animate-cta-reveal max-w-xl rounded-xl border border-[#ffd23f]/55 bg-[#061822]/94 px-4 py-2 text-center shadow-2xl">
             <p className="text-[10px] font-bold tracking-[0.16em] text-[#ff8589] uppercase">
               Misteri Sejarah Pemalang
             </p>
@@ -577,7 +577,7 @@ export default function App() {
 
       {/* Closing Like · Follow · Komen Prompt Bar above Subtitles during Sungkem */}
       {isClosingSungkem && (
-        <div className="pointer-events-none fixed right-4 bottom-[196px] left-4 z-20 flex justify-center sm:bottom-[198px]">
+        <div className="pointer-events-none fixed right-4 bottom-[196px] z-20 flex justify-end sm:bottom-[198px]">
           <div className="animate-cta-reveal inline-flex flex-wrap items-center justify-center gap-3 rounded-xl border border-[#ffd23f]/50 bg-[#061822]/92 px-4 py-1.5 text-xs font-bold text-[#ffd23f] shadow-xl">
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <Heart className="h-3.5 w-3.5 fill-[#ff5a5f] text-[#ff5a5f]" />
