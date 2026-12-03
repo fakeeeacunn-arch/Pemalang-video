@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // GitHub Pages project site: aset harus di bawah /Pemalang-video/
+    base: '/Pemalang-video/',
     plugins: [
       react(),
       tailwindcss(),
