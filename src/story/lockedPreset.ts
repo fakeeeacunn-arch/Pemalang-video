@@ -46,7 +46,7 @@ export const LOCKED_PRESET = {
     emerald: '#34d399',
     sky: '#38bdf8',
     externalFill: '#153140',
-    mergedFill: '#8a6d3b',
+    mergedFill: '#1b3e50',
     neighborFill: '#0b222e',
     neighborStroke: 'rgba(125,211,252,0.22)',
     neighborHighlightFill: '#132d3b',

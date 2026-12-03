@@ -530,7 +530,8 @@ export const StoryMap = memo(function StoryMap({
         strokeColor = prevState.fill;
         strokeWidth = 1.2;
       } else if (splitAlpha < 0.05) {
-        strokeColor = effectiveFill;
+        // Video referensi: di era gelap batas kecamatan tetap kelihatan (garis tipis terang).
+        strokeColor = autonomyAlpha < 0.55 ? 'rgba(148,197,219,0.55)' : effectiveFill;
         strokeWidth = 1.2;
       } else if (era.highlightIds.includes(dist.id) && localEased > 0.25 && localEased < 0.99) {
         strokeColor = LOCKED_PRESET.palette.gold;
@@ -635,7 +636,7 @@ export const StoryMap = memo(function StoryMap({
           prevState.isSplit === nextState.isSplit
             ? nextState.isSplit
               ? 1
-              : 0
+              : 0.75 // Video referensi: label kecamatan tetap terbaca di era gelap.
             : nextState.isSplit
               ? Math.max(0, (eased - 0.32) / 0.68)
               : Math.max(0, 1 - eased * 1.4);
@@ -917,7 +918,13 @@ export const StoryMap = memo(function StoryMap({
                     d={staticPathD}
                     fill={prevState.fill}
                     fillOpacity={0.92}
-                    stroke={prevState.isSplit ? 'rgba(255,255,255,0.92)' : prevState.fill}
+                    stroke={
+                      prevState.isSplit
+                        ? 'rgba(255,255,255,0.92)'
+                        : prevState.isAutonomous
+                          ? prevState.fill
+                          : 'rgba(148,197,219,0.55)'
+                    }
                     strokeWidth={1.5}
                     strokeLinejoin="round"
                     transform={`translate(0, ${(-initLift).toFixed(1)})`}
