@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Animasi Sejarah Pemekaran Kabupaten Pemalang</title>
+    <style>
+        body { background: #000; margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+        #app { width: 1000px; font-family: sans-serif; background: #000; color: #fff; position: relative; border: 2px solid #333; }
+        #loading, #errorBox { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; background: rgba(0,0,0,0.9); }
+        #errorBox[hidden] { display: none; }
+        #eraHeader { text-align: center; padding: 10px; background: #111; border-bottom: 1px solid #333; }
+        #eraTitle { margin: 0; color: #ffd700; font-size: 1.5em; text-transform: uppercase; }
+        #eraYear { margin: 0; color: #aaa; font-size: 1.1em; }
+        #mapCanvas { display: block; background: #1b3e50; }
+        #subtitle { height: 60px; padding: 10px 20px; text-align: center; background: rgba(0,0,0,0.8); font-size: 1.25em; line-height: 1.4; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
+        #progressBar { width: 100%; height: 8px; background: #333; }
+        #progressFill { width: 0%; height: 100%; background: #ffd700; transition: width 0.1s linear; }
+        #controls { display: flex; justify-content: center; gap: 10px; padding: 15px; background: #111; }
+        button { padding: 8px 15px; cursor: pointer; background: #222; color: #fff; border: 1px solid #444; border-radius: 4px; font-weight: bold; }
+        button:hover { background: #333; border-color: #ffd700; }
+        button:active { background: #ffd700; color: #000; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="loading">
+        <p>Memuat Data Operasi Sejarah...</p>
+    </div>
+    <div id="errorBox" hidden>
+        <p style="color:#ff4444; font-weight:bold;">GAGAL MEMUAT DATA STRATEGIS!</p>
+        <button id="btnRetry">COBA LAGI</button>
+    </div>
+    <div id="eraHeader">
+        <h2 id="eraTitle"></h2>
+        <h3 id="eraYear"></h3>
+    </div>
+    <canvas id="mapCanvas" width="1000" height="720"></canvas>
+    <div id="subtitle"></div>
+    <div id="progressBar">
+        <div id="progressFill"></div>
+    </div>
+    <div id="controls">
+        <button id="btnPrev">ERA SEBELUMNYA</button>
+        <button id="btnPlay">PLAY / PAUSE</button>
+        <button id="btnNext">ERA BERIKUTNYA</button>
+        <button id="btnEnd">LOMPAT KE AKHIR</button>
+    </div>
+</div>
+
+<script>
+// DATA JONI_POS (Ramah) - Kunci 1-7
+const JONI_POS = {
+  1: [540, 500],
+  2: [425, 337],
+  3: [425, 337],
+  4: [685, 470],
+  5: [425, 337],
+  6: [540, 500],
+  7: [540, 430]
+};
+
+// DATA CAMERA (Krusial) - Kunci 1-7
+const CAMERA = {
+  1: {cx: 500, cy: 400, zoom: 1.0},
+  2: {cx: 500, cy: 400, zoom: 1.15},
+  3: {cx: 500, cy: 430, zoom: 1.5},
+  4: {cx: 500, cy: 430, zoom: 1.6},
+  5: {cx: 500, cy: 430, zoom: 1.7},
+  6: {cx: 500, cy: 430, zoom: 1.65},
+  7: {cx: 500, cy: 400, zoom: 1.05}
+};
+
+// DATA ERAS (Jagat) - Indeks 0-6
+const ERAS = [
+  {
+    no: 1, title: "TAHUN 1575", year: "1575", duration: 20,
+    sentences: [{ text: "Pada 24 Januari 1575, Pemalang lahir sebagai satu dari 14 daerah merdeka di Pulau Jawa, di masa Pangeran Benawa.", highlight: null }]
+  },
+  {
+    no: 2, title: "TAHUN 1622", year: "1622", duration: 18,
+    sentences: [{ text: "Pada 1622, R. Mangoneng memimpin dari Dukuh Oneng, Desa Bojongbata, sebagai apanage Pangeran Purbaya.", highlight: "pemalang" }]
+  },
+  {
+    no: 3, title: "ABAD KE-17", year: "Abad 17", duration: 15,
+    sentences: [{ text: "Pada abad ke-17, Ingabehi Subajaya menjadi bupati awal di bawah Mataram.", highlight: "pemalang" }]
+  },
+  {
+    no: 4, title: "1900-AN", year: "1900-an", duration: 18,
+    sentences: [{ text: "Pada awal abad ke-20, Pemalang menjadi afdeling bersama Randudongkal, dengan lima distrik.", highlight: "randudongkal" }]
+  },
+  {
+    no: 5, title: "1966", year: "1966", duration: 20,
+    sentences: [{ text: "Pada 1966, SK Gubernur Jawa Tengah Nomor 204 Tahun 1965 menetapkan sembilan kecamatan.", highlight: "pemalang" }]
+  },
+  {
+    no: 6, title: "1981", year: "1981", duration: 15,
+    sentences: [{ text: "Pada 1981, Pemalang memiliki 14 kelurahan.", highlight: null }]
+  },
+  {
+    no: 7, title: "MASA KINI", year: "Sekarang", duration: 30,
+    sentences: [{ text: "Kini, Pemalang memiliki 14 kecamatan: Moga, Warungpring, Pulosari, Belik, Watukumpul, Bodeh, Bantarbolang, Randudongkal, Pemalang, Taman, Petarukan, Ampelgading, Comal, dan Ulujami.", highlight: "all" }]
+  }
+];
+
+// DATA SUBTITLES (Lugas) - Indeks 0-6
+const SUBTITLES = [
+  { era: 1, words: [{w:"Pada",t:0},{w:"24",t:1,key:1},{w:"Januari",t:2,key:1},{w:"1575,",t:3,key:1},{w:"Pemalang",t:4,key:1},{w:"lahir",t:5},{w:"sebagai",t:6},{w:"satu",t:7},{w:"dari",t:8},{w:"14",t:9,key:1},{w:"daerah",t:10},{w:"merdeka",t:11},{w:"di",t:12},{w:"Pulau",t:13,key:1},{w:"Jawa,",t:14,key:1},{w:"di",t:15},{w:"masa",t:16},{w:"Pangeran",t:17,key:1},{w:"Benawa.",t:18,key:1}] },
+  { era: 2, words: [{w:"Pada",t:0},{w:"1622,",t:1.3,key:1},{w:"R.",t:2.6,key:1},{w:"Mangoneng",t:3.9,key:1},{w:"memimpin",t:5.2},{w:"dari",t:6.5},{w:"Dukuh",t:7.8,key:1},{w:"Oneng,",t:9.1,key:1},{w:"Desa",t:10.4,key:1},{w:"Bojongbata,",t:11.7,key:1},{w:"sebagai",t:13},{w:"apanage",t:14.3},{w:"Pangeran",t:15.6,key:1},{w:"Purbaya.",t:16.9,key:1}] },
+  { era: 3, words: [{w:"Pada",t:0},{w:"abad",t:1.3,key:1},{w:"ke-17,",t:2.6,key:1},{w:"Ingabehi",t:3.9,key:1},{w:"Subajaya",t:5.2,key:1},{w:"menjadi",t:6.5},{w:"bupati",t:7.8},{w:"awal",t:9.1},{w:"di",t:10.4},{w:"bawah",t:11.7},{w:"Mataram.",t:13,key:1}] },
+  { era: 4, words: [{w:"Pada",t:0},{w:"awal",t:1.4},{w:"abad",t:2.8,key:1},{w:"ke-20,",t:4.2,key:1},{w:"Pemalang",t:5.6,key:1},{w:"menjadi",t:7},{w:"afdeling",t:8.4,key:1},{w:"bersama",t:9.8},{w:"Randudongkal,",t:11.2,key:1},{w:"dengan",t:12.6},{w:"lima",t:14,key:1},{w:"distrik.",t:15.4}] },
+  { era: 5, words: [{w:"Pada",t:0},{w:"1966,",t:1.5,key:1},{w:"SK",t:3,key:1},{w:"Gubernur",t:4.5,key:1},{w:"Jawa",t:6,key:1},{w:"Tengah",t:7.5,key:1},{w:"Nomor",t:9},{w:"204",t:10.5,key:1},{w:"Tahun",t:12},{w:"1965",t:13.5,key:1},{w:"menetapkan",t:15},{w:"sembilan",t:16.5,key:1},{w:"kecamatan.",t:18}] },
+  { era: 6, words: [{w:"Pada",t:0},{w:"1981,",t:2.5,key:1},{w:"Pemalang",t:5,key:1},{w:"memiliki",t:7.5},{w:"14",t:10,key:1},{w:"kelurahan.",t:12.5}] },
+  { era: 7, words: [{w:"Kini,",t:0},{w:"Pemalang",t:1.5,key:1},{w:"memiliki",t:3},{w:"14",t:4.5,key:1},{w:"kecamatan:",t:6},{w:"Moga,",t:7.5,key:1},{w:"Warungpring,",t:9,key:1},{w:"Pulosari,",t:10.5,key:1},{w:"Belik,",t:12,key:1},{w:"Watukumpul,",t:13.5,key:1},{w:"Bodeh,",t:15,key:1},{w:"Bantarbolang,",t:16.5,key:1},{w:"Randudongkal,",t:18,key:1},{w:"Pemalang,",t:19.5,key:1},{w:"Taman,",t:21,key:1},{w:"Petarukan,",t:22.5,key:1},{w:"Ampelgading,",t:24,key:1},{w:"Comal,",t:25.5,key:1},{w:"dan",t:27},{w:"Ulujami.",t:28.5,key:1}] }
+];
+
+let DISTRICTS = [], NEIGHBORS = [];
+let currentEraIndex = 0, isPaused = false, eraElapsed = 0, totalElapsed = 0;
+const canvas = document.getElementById('mapCanvas'), ctx = canvas.getContext('2d');
+const totalDuration = 136;
+
+// PERENDER PETA (Tertib)
+function applyCamera(ctx, eraIndex) {
+    const cam = CAMERA[eraIndex + 1] || { cx: 500, cy: 400, zoom: 1 };
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.translate(500, 360);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-cam.cx, -cam.cy);
+}
+
+function drawSea(ctx) {
+    ctx.fillStyle = '#143145';
+    ctx.fillRect(0, 0, 1000, 118);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('LAUT JAWA', 500, 70);
+}
+
+function drawNeighbors(ctx) {
+    try {
+        if (!NEIGHBORS) return;
+        NEIGHBORS.forEach(n => {
+            if (!n.pathD) return;
+            const path = new Path2D(n.pathD);
+            ctx.fillStyle = n.fill || '#111';
+            ctx.fill(path);
+            ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+            ctx.lineWidth = 1;
+            ctx.stroke(path);
+            if (n.label && n.labelPos) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.font = 'italic 16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(n.label, n.labelPos[0], n.labelPos[1]);
+            }
+        });
+    } catch (e) {}
+}
+
+function drawDistricts(ctx, eraIndex) {
+    if (!DISTRICTS) return;
+    const isEra7 = (eraIndex === 6);
+    const baseColor = '#1b3e50';
+    DISTRICTS.forEach(d => {
+        if (!d.pts) return;
+        ctx.beginPath();
+        ctx.moveTo(d.pts[0][0], d.pts[0][1]);
+        for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = isEra7 ? d.color : baseColor;
+        ctx.fill();
+        ctx.strokeStyle = isEra7 ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.2)';
+        ctx.lineWidth = isEra7 ? 1.5 : 0.8;
+        ctx.stroke();
+        if (d.labelPos) {
+            ctx.shadowBlur = 4; ctx.shadowColor = 'black';
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 11px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(d.name.toUpperCase(), d.labelPos[0], d.labelPos[1]);
+            ctx.shadowBlur = 0;
+        }
+    });
+}
+
+function drawHighlight(ctx, districtId) {
+    if (!districtId || districtId === 'all' || !DISTRICTS) return;
+    const d = DISTRICTS.find(item => item.id === districtId);
+    if (!d || !d.pts) return;
+    ctx.beginPath();
+    ctx.moveTo(d.pts[0][0], d.pts[0][1]);
+    for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = d.color;
+    ctx.fill();
+    ctx.strokeStyle = '#FFD700';
+    ctx.lineWidth = 4;
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = '#FFD700';
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+}
+
+// MASKOT JONI (Ramah)
+function drawJoni(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = "#333"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-4, -12); ctx.moveTo(4, 0); ctx.lineTo(4, -12); ctx.stroke();
+  ctx.fillStyle = "#3498db"; ctx.fillRect(-10, -35, 20, 23);
+  ctx.strokeStyle = "#ffcc99"; ctx.lineWidth = 4; ctx.lineCap = "round";
+  ctx.beginPath(); let pointDir = x < 500 ? 1 : -1; ctx.moveTo(8 * pointDir, -28); ctx.lineTo(25 * pointDir, -35); ctx.stroke();
+  ctx.fillStyle = "#ffcc99"; ctx.beginPath(); ctx.arc(0, -45, 10, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#333"; ctx.beginPath(); ctx.arc(-3, -46, 1.5, 0, Math.PI * 2); ctx.arc(3, -46, 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#e74c3c"; ctx.beginPath(); ctx.arc(0, -50, 11, Math.PI, 0); ctx.fill(); ctx.fillRect(-13, -51, 26, 3);
+  ctx.restore();
+}
+
+// LOGIKA UTAMA (Waspada)
+async function init() {
+    try {
+        const [resD, resN] = await Promise.all([
+            fetch('https://fakeeeacunn-arch.github.io/Pemalang-video/data/pemalang-canvas.json'),
+            fetch('https://fakeeeacunn-arch.github.io/Pemalang-video/data/tetangga-pemalang.json')
+        ]);
+        if (!resD.ok || !resN.ok) throw new Error();
+        DISTRICTS = await resD.json();
+        NEIGHBORS = await resN.json();
+        document.getElementById('loading').style.display = 'none';
+        setEra(0);
+        startLoop();
+    } catch (e) {
+        document.getElementById('errorBox').hidden = false;
+    }
+}
+
+function setEra(i) {
+    if (i < 0) i = 0;
+    if (i >= ERAS.length) { isPaused = true; return; }
+    currentEraIndex = i;
+    eraElapsed = 0;
+    totalElapsed = ERAS.slice(0, i).reduce((sum, e) => sum + e.duration, 0);
+    document.getElementById('eraTitle').innerText = ERAS[i].title;
+    document.getElementById('eraYear').innerText = ERAS[i].year;
+}
+
+function startLoop() {
+    let lastTime = performance.now();
+    function frame(now) {
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+        if (!isPaused) {
+            eraElapsed += dt;
+            totalElapsed += dt;
+            if (eraElapsed >= ERAS[currentEraIndex].duration) {
+                if (currentEraIndex < ERAS.length - 1) setEra(currentEraIndex + 1);
+                else isPaused = true;
+            }
+        }
+        updateUI();
+        render();
+        requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+}
+
+function updateSubtitles(t) {
+    const subtitleEl = document.getElementById('subtitle');
+    const words = SUBTITLES[currentEraIndex].words;
+    let html = "";
+    words.forEach(word => {
+        if (t >= word.t) {
+            let style = word.key ? "color:#ffd700; font-weight:bold;" : "color:#fff;";
+            html += `<span style="${style}">${word.w}</span> `;
+        }
+    });
+    subtitleEl.innerHTML = html;
+}
+
+function updateUI() {
+    const progress = (totalElapsed / totalDuration) * 100;
+    document.getElementById('progressFill').style.width = Math.min(progress, 100) + '%';
+    updateSubtitles(eraElapsed);
+}
+
+function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    applyCamera(ctx, currentEraIndex);
+    drawSea(ctx);
+    drawDistricts(ctx, currentEraIndex);
+    try { drawNeighbors(ctx); } catch(e) {}
+    drawHighlight(ctx, ERAS[currentEraIndex].sentences[0].highlight);
+    const p = JONI_POS[currentEraIndex + 1] || [500, 360];
+    drawJoni(ctx, p[0], p[1]);
+    ctx.restore();
+}
+
+document.getElementById('btnPrev').onclick = () => setEra(currentEraIndex - 1);
+document.getElementById('btnNext').onclick = () => setEra(currentEraIndex + 1);
+document.getElementById('btnPlay').onclick = () => isPaused = !isPaused;
+document.getElementById('btnEnd').onclick = () => { setEra(6); totalElapsed = 136; eraElapsed = 30; isPaused = true; };
+document.getElementById('btnRetry').onclick = () => location.reload();
+
+window.onload = init;
+function fitApp() {
+    const app = document.getElementById('app');
+    const s = Math.min(1, (window.innerHeight - 12) / app.offsetHeight, (window.innerWidth - 12) / 1000);
+    app.style.transform = 'scale(' + s + ')';
+}
+window.addEventListener('resize', fitApp);
+fitApp();
+</script>
+
+</body>
+</html>
