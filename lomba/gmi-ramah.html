@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lomba Animasi Pemalang - Kapten Gmi-Ramah</title>
+    <style>
+        :root {
+            --primary: #ffd700;
+            --bg: #0a1a24;
+            --panel: rgba(0, 0, 0, 0.7);
+            --text: #ffffff;
+            --dark-map: #1b3e50;
+        }
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            display: flex; flex-direction: column;
+        }
+        #app {
+            position: relative;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        canvas {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            background: #0d2533;
+        }
+        #ui-top {
+            position: absolute;
+            top: 20px; left: 0; right: 0;
+            text-align: center;
+            pointer-events: none;
+        }
+        .era-title {
+            font-size: 28px; font-weight: bold;
+            color: var(--primary);
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            margin: 0;
+        }
+        .era-year {
+            font-size: 20px;
+            background: var(--panel);
+            padding: 5px 20px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-top: 5px;
+        }
+        #ui-bottom {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            background: linear-gradient(transparent, var(--panel));
+            padding: 20px;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        #subtitles {
+            height: 60px;
+            font-size: 20px;
+            text-align: center;
+            max-width: 800px;
+            line-height: 1.4;
+            margin-bottom: 15px;
+            transition: all 0.3s;
+        }
+        .keyword { color: var(--primary); font-weight: bold; }
+        #controls {
+            display: flex; gap: 15px; align-items: center;
+            background: var(--panel);
+            padding: 10px 20px;
+            border-radius: 30px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        button {
+            background: none; border: none; color: white;
+            cursor: pointer; font-size: 18px; transition: 0.2s;
+            display: flex; align-items: center; justify-content: center;
+        }
+        button:hover { color: var(--primary); transform: scale(1.1); }
+        button:disabled { color: #555; cursor: default; }
+        #progress-container {
+            width: 100%; height: 6px;
+            background: rgba(255,255,255,0.1);
+            position: absolute; top: 0; left: 0;
+            cursor: pointer;
+        }
+        #progress-bar {
+            height: 100%; background: var(--primary); width: 0%;
+            box-shadow: 0 0 10px var(--primary);
+        }
+        #error-overlay {
+            position: absolute; inset: 0;
+            background: var(--bg);
+            display: none; flex-direction: column;
+            align-items: center; justify-content: center;
+            z-index: 100;
+        }
+        #error-overlay button {
+            background: var(--primary); color: black;
+            padding: 10px 20px; border-radius: 5px; margin-top: 20px;
+        }
+        .loading { font-style: italic; opacity: 0.7; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="ui-top">
+        <h1 class="era-title" id="display-title">Memuat Sejarah...</h1>
+        <div class="era-year" id="display-year">-</div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <div id="ui-bottom">
+        <div id="progress-container"><div id="progress-bar"></div></div>
+        <div id="subtitles"></div>
+        <div id="controls">
+            <button id="btnPrev" title="Era Sebelumnya">⏮</button>
+            <button id="btnPlay" title="Putar/Jeda">⏸</button>
+            <button id="btnNext" title="Era Berikutnya">⏭</button>
+            <button id="btnEnd" title="Lompat ke Akhir">⏹</button>
+        </div>
+    </div>
+
+    <div id="error-overlay">
+        <p>Gagal memuat data peta Pemalang.</p>
+        <button onclick="location.reload()">Coba Lagi</button>
+    </div>
+</div>
+
+<script>
+const CONFIG = {
+    canvasWidth: 1000,
+    canvasHeight: 720,
+    dataUrl: 'https://fakeeeacunn-arch.github.io/Pemalang-video/data/pemalang-canvas.json',
+    neighborUrl: 'https://fakeeeacunn-arch.github.io/Pemalang-video/data/tetangga-pemalang.json'
+};
+
+const ERAS = [
+    {
+        id: 1, title: "Lahirnya Pemalang", year: "1575", dur: 18,
+        text: "Salam hangat! <span class='keyword'>Pemalang</span> lahir pada <span class='keyword'>24 Januari 1575</span>. Di masa <span class='keyword'>Pangeran Benawa</span>, daerah ini menjadi satu dari 14 daerah merdeka di Jawa.",
+        highlights: ["Pemalang"], joniAt: "Pemalang", showAll: false
+    },
+    {
+        id: 2, title: "Kepemimpinan R. Mangoneng", year: "1622", dur: 18,
+        text: "<span class='keyword'>Raden Mangoneng</span> memimpin dari Dukuh Oneng, Bojongbata. Pemalang menjadi wilayah apanage bagi <span class='keyword'>Pangeran Purbaya</span> dari Mataram.",
+        highlights: ["Pemalang"], joniAt: "Pemalang", showAll: false
+    },
+    {
+        id: 3, title: "Era Awal Bupati", year: "Abad ke-17", dur: 18,
+        text: "Memasuki abad ke-17, <span class='keyword'>Ingabehi Subajaya</span> menjabat sebagai bupati awal di bawah naungan Kesultanan <span class='keyword'>Mataram</span>.",
+        highlights: ["Pemalang"], joniAt: "Pemalang", showAll: false
+    },
+    {
+        id: 4, title: "Zaman Afdeling", year: "1900-an", dur: 20,
+        text: "Era Kolonial! Pemalang dibagi menjadi <span class='keyword'>5 distrik</span>. Pusat keramaian berada di wilayah <span class='keyword'>Pemalang</span> dan <span class='keyword'>Randudongkal</span>.",
+        highlights: ["Pemalang", "Randudongkal"], joniAt: "Randudongkal", showAll: false
+    },
+    {
+        id: 5, title: "Penataan Wilayah", year: "1966", dur: 20,
+        text: "Berdasarkan SK Gubernur Jateng No. 204/1965, wilayah ditata kembali menjadi <span class='keyword'>9 kecamatan</span> untuk memperkuat administrasi daerah.",
+        highlights: ["Pemalang", "Taman", "Petarukan", "Comal", "Ulujami", "Ampelgading", "Randudongkal", "Moga", "Belik"], joniAt: "Comal", showAll: false
+    },
+    {
+        id: 6, title: "Pertumbuhan Kelurahan", year: "1981", dur: 18,
+        text: "Pembangunan semakin pesat! <span class='keyword'>14 kelurahan</span> dibentuk untuk meningkatkan pelayanan publik di jantung kota Pemalang.",
+        highlights: ["Pemalang"], joniAt: "Pemalang", showAll: false
+    },
+    {
+        id: 7, title: "Masa Kini", year: "Sekarang", dur: 25,
+        text: "Inilah <span class='keyword'>Kabupaten Pemalang</span> sekarang! <span class='keyword'>14 kecamatan</span> bersatu, dari pesisir Laut Jawa hingga kaki Gunung Slamet. <span class='keyword'>Pemalang Hebat!</span>",
+        highlights: [], joniAt: "Pemalang", showAll: true
+    }
+];
+
+let state = {
+    mapData: [],
+    neighbors: [],
+    currentEraIdx: 0,
+    eraStartTime: 0,
+    isPlaying: true,
+    totalElapsed: 0,
+    width: 0,
+    height: 0,
+    scale: 1,
+    offsetX: 0,
+    offsetY: 0
+};
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const ui = {
+    title: document.getElementById('display-title'),
+    year: document.getElementById('display-year'),
+    subtitles: document.getElementById('subtitles'),
+    progressBar: document.getElementById('progress-bar'),
+    btnPlay: document.getElementById('btnPlay'),
+    btnPrev: document.getElementById('btnPrev'),
+    btnNext: document.getElementById('btnNext'),
+    btnEnd: document.getElementById('btnEnd'),
+    error: document.getElementById('error-overlay')
+};
+
+async function init() {
+    try {
+        const [mapRes, neighRes] = await Promise.all([
+            fetch(CONFIG.dataUrl),
+            fetch(CONFIG.neighborUrl)
+        ]);
+        
+        if (!mapRes.ok || !neighRes.ok) throw new Error();
+        
+        state.mapData = await mapRes.json();
+        state.neighbors = await neighRes.json();
+        
+        setupListeners();
+        resize();
+        window.addEventListener('resize', resize);
+        
+        state.eraStartTime = Date.now();
+        requestAnimationFrame(loop);
+    } catch (e) {
+        ui.error.style.display = 'flex';
+    }
+}
+
+function setupListeners() {
+    ui.btnPlay.onclick = () => {
+        state.isPlaying = !state.isPlaying;
+        ui.btnPlay.textContent = state.isPlaying ? '⏸' : '▶';
+        if (state.isPlaying) state.eraStartTime = Date.now() - (state.totalElapsed * 1000);
+    };
+    
+    ui.btnNext.onclick = () => changeEra(1);
+    ui.btnPrev.onclick = () => changeEra(-1);
+    ui.btnEnd.onclick = () => {
+        state.currentEraIdx = ERAS.length - 1;
+        state.totalElapsed = 0;
+        state.eraStartTime = Date.now();
+    };
+    
+    document.getElementById('progress-container').onclick = (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const pct = (e.clientX - rect.left) / rect.width;
+        state.totalElapsed = pct * ERAS[state.currentEraIdx].dur;
+        state.eraStartTime = Date.now() - (state.totalElapsed * 1000);
+    };
+}
+
+function changeEra(dir) {
+    state.currentEraIdx = Math.max(0, Math.min(ERAS.length - 1, state.currentEraIdx + dir));
+    state.totalElapsed = 0;
+    state.eraStartTime = Date.now();
+}
+
+function resize() {
+    state.width = window.innerWidth;
+    state.height = window.innerHeight;
+    canvas.width = state.width;
+    canvas.height = state.height;
+    
+    const sX = state.width / CONFIG.canvasWidth;
+    const sY = state.height / CONFIG.canvasHeight;
+    state.scale = Math.min(sX, sY) * 0.85;
+    state.offsetX = (state.width - (CONFIG.canvasWidth * state.scale)) / 2;
+    state.offsetY = (state.height - (CONFIG.canvasHeight * state.scale)) / 2;
+}
+
+function drawJoni(ctx, x, y) {
+    const t = Date.now() / 200;
+    const bounce = Math.sin(t) * 5;
+    const bx = x * state.scale + state.offsetX;
+    const by = y * state.scale + state.offsetY + bounce;
+    
+    ctx.save();
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(bx, y * state.scale + state.offsetY + 15, 10, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Body
+    ctx.fillStyle = '#3498db';
+    ctx.fillRect(bx - 8, by - 15, 16, 18);
+    
+    // Head
+    ctx.fillStyle = '#ffdbac';
+    ctx.beginPath();
+    ctx.arc(bx, by - 22, 9, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Hat
+    ctx.fillStyle = '#e74c3c';
+    ctx.beginPath();
+    ctx.moveTo(bx - 12, by - 25);
+    ctx.lineTo(bx + 12, by - 25);
+    ctx.lineTo(bx, by - 38);
+    ctx.closePath();
+    ctx.fill();
+    
+    // Eyes
+    ctx.fillStyle = '#333';
+    ctx.beginPath();
+    ctx.arc(bx - 3, by - 23, 1.5, 0, Math.PI * 2);
+    ctx.arc(bx + 3, by - 23, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.restore();
+}
+
+function drawMap() {
+    const era = ERAS[state.currentEraIdx];
+    
+    // Draw Sea
+    ctx.fillStyle = '#0e2a3a';
+    ctx.fillRect(0, 0, state.width, 118 * state.scale + state.offsetY);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.globalAlpha = 0.5;
+    ctx.fillText("LAUT JAWA", state.width/2 - 40, 80 * state.scale + state.offsetY);
+    ctx.globalAlpha = 1.0;
+
+    // Draw Neighbors
+    state.neighbors.forEach(n => {
+        ctx.beginPath();
+        n.pts.forEach((p, i) => {
+            const px = p[0] * state.scale + state.offsetX;
+            const py = p[1] * state.scale + state.offsetY;
+            if(i===0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.fillStyle = '#142b38';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+        ctx.stroke();
+        
+        ctx.fillStyle = 'rgba(255,255,255,0.3)';
+        ctx.font = '12px sans-serif';
+        ctx.fillText(n.name.toUpperCase(), n.labelPos[0] * state.scale + state.offsetX - 20, n.labelPos[1] * state.scale + state.offsetY);
+    });
+
+    // Draw Districts
+    state.mapData.forEach(d => {
+        const isHighlighted = era.highlights.includes(d.name);
+        const shouldColor = era.showAll || isHighlighted;
+        
+        ctx.beginPath();
+        d.pts.forEach((p, i) => {
+            const px = p[0] * state.scale + state.offsetX;
+            const py = p[1] * state.scale + state.offsetY;
+            if(i===0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        
+        ctx.fillStyle = shouldColor ? d.color : '#1b3e50';
+        ctx.fill();
+        
+        // Borders
+        ctx.lineWidth = isHighlighted ? 3 : 1;
+        ctx.strokeStyle = isHighlighted ? '#ffd700' : 'rgba(255,255,255,0.4)';
+        if (era.showAll) ctx.strokeStyle = '#fff';
+        ctx.stroke();
+
+        // Highlight ring
+        if (isHighlighted) {
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#ffd700';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        // Labels
+        ctx.fillStyle = (shouldColor || era.showAll) ? '#fff' : 'rgba(255,255,255,0.6)';
+        ctx.font = `bold ${11 * state.scale}px sans-serif`;
+        const labelX = d.labelPos[0] * state.scale + state.offsetX;
+        const labelY = d.labelPos[1] * state.scale + state.offsetY;
+        ctx.textAlign = 'center';
+        ctx.fillText(d.name, labelX, labelY);
+        
+        // Mascot Placement
+        if (era.joniAt === d.name) {
+            drawJoni(ctx, d.labelPos[0], d.labelPos[1] - 25);
+        }
+    });
+}
+
+function loop() {
+    ctx.clearRect(0, 0, state.width, state.height);
+    
+    const era = ERAS[state.currentEraIdx];
+    
+    if (state.isPlaying) {
+        state.totalElapsed = (Date.now() - state.eraStartTime) / 1000;
+        
+        if (state.totalElapsed >= era.dur) {
+            if (state.currentEraIdx < ERAS.length - 1) {
+                changeEra(1);
+            } else {
+                state.isPlaying = false;
+                ui.btnPlay.textContent = '▶';
+            }
+        }
+    }
+    
+    // Update UI
+    ui.title.textContent = era.title;
+    ui.year.textContent = era.year;
+    ui.subtitles.innerHTML = era.text;
+    
+    const progress = (state.totalElapsed / era.dur) * 100;
+    ui.progressBar.style.width = `${progress}%`;
+    
+    drawMap();
+    
+    requestAnimationFrame(loop);
+}
+
+init();
+</script>
+</body>
+</html></html>

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lomba Animasi Pemalang - Gmi Jagat</title>
+    <style>
+        :root {
+            --primary: #1b3e50;
+            --gold: #ffd700;
+            --white: #ffffff;
+            --bg: #0f2835;
+        }
+        body, html {
+            margin: 0; padding: 0; overflow: hidden;
+            background: var(--bg);
+            color: white; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #container {
+            position: relative; width: 100vw; height: 100vh;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        canvas {
+            max-width: 100%; max-height: 80vh;
+            background: #2c5364; border-radius: 8px; box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        #ui-top {
+            position: absolute; top: 20px; text-align: center; width: 100%; pointer-events: none;
+        }
+        #era-title { font-size: 24px; font-weight: bold; margin: 0; color: var(--gold); text-shadow: 2px 2px 4px rgba(0,0,0,0.5); }
+        #era-year { font-size: 18px; margin: 5px 0; }
+        
+        #ui-bottom {
+            position: absolute; bottom: 0; width: 100%;
+            background: rgba(0,0,0,0.7); padding: 20px 0;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        #subtitle-box {
+            height: 60px; text-align: center; font-size: 20px;
+            padding: 0 10%; margin-bottom: 10px; line-height: 1.4;
+        }
+        .karaoke { color: var(--gold); font-weight: bold; text-decoration: underline; }
+        
+        #controls { display: flex; gap: 15px; align-items: center; }
+        button {
+            background: #444; border: none; color: white; padding: 8px 15px;
+            cursor: pointer; border-radius: 4px; font-size: 14px; transition: 0.2s;
+        }
+        button:hover { background: #666; }
+        button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        #progress-container {
+            width: 80%; height: 6px; background: #333; margin-top: 15px; border-radius: 3px; position: relative;
+        }
+        #progress-bar {
+            width: 0%; height: 100%; background: var(--gold); border-radius: 3px;
+        }
+
+        #error-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+            display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 100;
+        }
+        #error-overlay.active { display: flex; }
+    </style>
+</head>
+<body>
+
+<div id="container">
+    <div id="ui-top">
+        <h1 id="era-title">MEMUAT DATA...</h1>
+        <div id="era-year">-</div>
+    </div>
+
+    <canvas id="mainCanvas"></canvas>
+
+    <div id="ui-bottom">
+        <div id="subtitle-box"></div>
+        <div id="controls">
+            <button id="btnPrev">ERA SEBELUMNYA</button>
+            <button id="btnPlay">JEDA</button>
+            <button id="btnNext">ERA BERIKUTNYA</button>
+            <button id="btnEnd">AKHIR</button>
+        </div>
+        <div id="progress-container">
+            <div id="progress-bar"></div>
+        </div>
+    </div>
+</div>
+
+<div id="error-overlay" id="errorOverlay">
+    <p>Gagal memuat data peta Pemalang.</p>
+    <button onclick="location.reload()">COBA LAGI</button>
+</div>
+
+<script>
+/**
+ * JAGAT - LETNAN KOLONEL
+ * RISET & PENCARIAN DATA
+ */
+
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d');
+const uiTitle = document.getElementById('era-title');
+const uiYear = document.getElementById('era-year');
+const uiSubtitle = document.getElementById('subtitle-box');
+const uiProgress = document.getElementById('progress-bar');
+const btnPlay = document.getElementById('btnPlay');
+const btnPrev = document.getElementById('btnPrev');
+const btnNext = document.getElementById('btnNext');
+const btnEnd = document.getElementById('btnEnd');
+
+canvas.width = 1000;
+canvas.height = 720;
+
+let mapData = [];
+let neighborData = [];
+let currentEraIndex = 0;
+let isPlaying = true;
+let startTime = 0;
+let eraStartTime = 0;
+
+const ERAS = [
+    {
+        title: "Kelahiran Pemalang",
+        year: "1575",
+        duration: 20,
+        narrative: "24 Januari 1575, Pemalang lahir sebagai salah satu dari 14 daerah merdeka di Pulau Jawa pada masa Pangeran Benawa.",
+        highlight: ["Pemalang"],
+        karaoke: "24 Januari 1575"
+    },
+    {
+        title: "Pemerintahan Bojongbata",
+        year: "1622",
+        duration: 20,
+        narrative: "R. Mangoneng memimpin dari Dukuh Oneng, Desa Bojongbata, sebagai wilayah apanage Pangeran Purbaya dari Mataram.",
+        highlight: ["Pemalang"],
+        karaoke: "R. Mangoneng"
+    },
+    {
+        title: "Awal Kepemimpinan Bupati",
+        year: "Abad ke-17",
+        duration: 20,
+        narrative: "Ingabehi Subajaya tercatat sebagai bupati awal Pemalang di bawah pengaruh kekuasaan Mataram.",
+        highlight: ["Pemalang"],
+        karaoke: "Ingabehi Subajaya"
+    },
+    {
+        title: "Era Afdeling",
+        year: "1900-an",
+        duration: 20,
+        narrative: "Masa Afdeling: Pemalang terdiri dari 5 distrik administratif, termasuk wilayah Pemalang dan Randudongkal.",
+        highlight: ["Pemalang", "Randudongkal"],
+        karaoke: "5 distrik"
+    },
+    {
+        title: "Penataan Wilayah",
+        year: "1966",
+        duration: 20,
+        narrative: "Berdasarkan SK Gubernur Jawa Tengah No. 204/1965, Pemalang secara resmi terbagi menjadi 9 kecamatan.",
+        highlight: ["Pemalang", "Taman", "Petarukan", "Comal", "Ulujami", "Ampelgading", "Bantarbolang", "Randudongkal", "Moga"],
+        karaoke: "9 kecamatan"
+    },
+    {
+        title: "Perkembangan Kelurahan",
+        year: "1981",
+        duration: 20,
+        narrative: "Terjadi penguatan administrasi dengan pembentukan 14 kelurahan untuk mendukung pelayanan masyarakat.",
+        highlight: ["Pemalang"],
+        karaoke: "14 kelurahan"
+    },
+    {
+        title: "Masa Kini",
+        year: "Sekarang",
+        duration: 25,
+        narrative: "Pemalang kini kokoh dengan 14 kecamatan yang bersinergi membangun daerah secara mandiri dan dinamis.",
+        highlight: "ALL",
+        karaoke: "14 kecamatan"
+    }
+];
+
+async function fetchData() {
+    try {
+        const [resMap, resNeighbor] = await Promise.all([
+            fetch('https://fakeeeacunn-arch.github.io/Pemalang-video/data/pemalang-canvas.json'),
+            fetch('https://fakeeeacunn-arch.github.io/Pemalang-video/data/tetangga-pemalang.json')
+        ]);
+        if (!resMap.ok) throw new Error();
+        mapData = await resMap.json();
+        neighborData = await resNeighbor.json();
+        initApp();
+    } catch (e) {
+        document.getElementById('error-overlay').classList.add('active');
+    }
+}
+
+function initApp() {
+    eraStartTime = performance.now();
+    requestAnimationFrame(animate);
+}
+
+// Draw Joni Mascot
+function drawJoni(ctx, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(0.5, 0.5);
+    
+    // Body
+    ctx.fillStyle = "#3498db";
+    ctx.fillRect(-15, 0, 30, 40);
+    
+    // Head
+    ctx.fillStyle = "#ffdbac";
+    ctx.beginPath();
+    ctx.arc(0, -15, 20, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Hat
+    ctx.fillStyle = "#e67e22";
+    ctx.beginPath();
+    ctx.moveTo(-25, -25);
+    ctx.lineTo(25, -25);
+    ctx.lineTo(0, -50);
+    ctx.closePath();
+    ctx.fill();
+    
+    // Eyes
+    ctx.fillStyle = "black";
+    ctx.beginPath();
+    ctx.arc(-7, -18, 2, 0, Math.PI * 2);
+    ctx.arc(7, -18, 2, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.restore();
+}
+
+function drawMap() {
+    const era = ERAS[currentEraIndex];
+    const isFinalEra = currentEraIndex === 6;
+
+    // Sea
+    ctx.fillStyle = "#2193b0";
+    ctx.fillRect(0, 0, canvas.width, 118);
+    ctx.fillStyle = "white";
+    ctx.font = "italic 16px Arial";
+    ctx.fillText("LAUT JAWA", 450, 80);
+
+    // Neighbors
+    neighborData.forEach(nb => {
+        ctx.fillStyle = "#2c3e50";
+        ctx.beginPath();
+        nb.pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.3)";
+        ctx.fillText(nb.name.toUpperCase(), nb.labelPos[0], nb.labelPos[1]);
+    });
+
+    // Districts
+    mapData.forEach(dist => {
+        const isHighlighted = era.highlight === "ALL" || era.highlight.includes(dist.name);
+        
+        ctx.beginPath();
+        dist.pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+        ctx.closePath();
+
+        // Fill Color
+        if (isFinalEra) {
+            ctx.fillStyle = dist.color;
+        } else {
+            ctx.fillStyle = isHighlighted ? dist.color : "#1b3e50";
+        }
+        ctx.fill();
+
+        // Border
+        ctx.strokeStyle = isFinalEra ? "white" : "rgba(255,255,255,0.2)";
+        ctx.lineWidth = isFinalEra ? 1.5 : 0.5;
+        ctx.stroke();
+
+        // Gold Ring for Highlighted
+        if (!isFinalEra && isHighlighted) {
+            ctx.strokeStyle = "#ffd700";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // Draw Joni near highlighted
+            const [jx, jy] = dist.labelPos;
+            drawJoni(ctx, jx + 20, jy - 20);
+        }
+
+        // Labels
+        ctx.fillStyle = isHighlighted || isFinalEra ? "white" : "rgba(255,255,255,0.6)";
+        ctx.font = "10px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(dist.name, dist.labelPos[0], dist.labelPos[1]);
+    });
+}
+
+function updateUI(elapsed) {
+    const era = ERAS[currentEraIndex];
+    const progress = Math.min(elapsed / (era.duration * 1000), 1);
+    
+    uiTitle.innerText = era.title;
+    uiYear.innerText = era.year;
+    
+    // Subtitle Karaoke
+    let text = era.narrative;
+    if (era.karaoke && text.includes(era.karaoke)) {
+        const parts = text.split(era.karaoke);
+        uiSubtitle.innerHTML = `${parts[0]}<span class="karaoke">${era.karaoke}</span>${parts[1]}`;
+    } else {
+        uiSubtitle.innerText = text;
+    }
+
+    // Overall Progress
+    const totalDuration = ERAS.reduce((a, b) => a + b.duration, 0);
+    const completedDuration = ERAS.slice(0, currentEraIndex).reduce((a, b) => a + b.duration, 0);
+    const totalProgress = ((completedDuration + (progress * era.duration)) / totalDuration) * 100;
+    uiProgress.style.width = `${totalProgress}%`;
+
+    // Auto next
+    if (progress >= 1 && isPlaying) {
+        if (currentEraIndex < ERAS.length - 1) {
+            nextEra();
+        } else {
+            isPlaying = false;
+            btnPlay.innerText = "ULANGI";
+        }
+    }
+}
+
+function animate(time) {
+    if (!startTime) startTime = time;
+    
+    if (isPlaying) {
+        const elapsed = time - eraStartTime;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        drawMap();
+        updateUI(elapsed);
+    }
+    
+    requestAnimationFrame(animate);
+}
+
+function nextEra() {
+    if (currentEraIndex < ERAS.length - 1) {
+        currentEraIndex++;
+        eraStartTime = performance.now();
+    }
+}
+
+function prevEra() {
+    if (currentEraIndex > 0) {
+        currentEraIndex--;
+        eraStartTime = performance.now();
+    }
+}
+
+btnPlay.addEventListener('click', () => {
+    if (btnPlay.innerText === "ULANGI") {
+        currentEraIndex = 0;
+        eraStartTime = performance.now();
+        isPlaying = true;
+        btnPlay.innerText = "JEDA";
+    } else {
+        isPlaying = !isPlaying;
+        btnPlay.innerText = isPlaying ? "JEDA" : "PUTAR";
+        if (isPlaying) eraStartTime = performance.now() - (parseFloat(uiProgress.style.width) / 100 * 150000); // sync logic approx
+    }
+});
+
+btnNext.addEventListener('click', nextEra);
+btnPrev.addEventListener('click', prevEra);
+btnEnd.addEventListener('click', () => {
+    currentEraIndex = ERAS.length - 1;
+    eraStartTime = performance.now();
+});
+
+fetchData();
+</script>
+</body>
+</html></html>
