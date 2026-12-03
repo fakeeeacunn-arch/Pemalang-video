@@ -87,6 +87,43 @@ function getDistrictStateAtEra(
   return { isSplit, isAutonomous, isTransferred, fill };
 }
 
+/**
+ * Kecamatan yang sedang ditunjuk narator (titik target kalimat aktif).
+ * Ray casting atas poligon kecamatan; bila titik di luar semua poligon
+ * (mis. di laut), pakai kecamatan terdekat (label) dalam radius 150 px.
+ */
+function findDistrictAtPoint(
+  point: Point,
+  districts: StoryDistrict[],
+): StoryDistrict | undefined {
+  const [px, py] = point;
+  const inside = districts.find((dist) => {
+    const pts = dist.pts;
+    let insidePoly = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i];
+      const [xj, yj] = pts[j];
+      if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) {
+        insidePoly = !insidePoly;
+      }
+    }
+    return insidePoly;
+  });
+  if (inside) return inside;
+  let best: StoryDistrict | undefined;
+  let bestD = 150 * 150;
+  for (const dist of districts) {
+    const dx = dist.labelPos[0] - px;
+    const dy = dist.labelPos[1] - py;
+    const d = dx * dx + dy * dy;
+    if (d < bestD) {
+      bestD = d;
+      best = dist;
+    }
+  }
+  return best;
+}
+
 function findDistrictRevealOrigin(
   dist: StoryDistrict,
   era: StoryEra,
@@ -461,6 +498,11 @@ export const StoryMap = memo(function StoryMap({
         ? Math.sin(eased * Math.PI) * (1 - eased * 0.16)
         : 0;
 
+    // Kecamatan yang sedang ditunjuk narator: petanya diwarnai walau eranya masih gelap.
+    const narratorTargetId = activeTargetPoint
+      ? findDistrictAtPoint(activeTargetPoint, sortedDistricts)?.id
+      : undefined;
+
     for (const dist of sortedDistricts) {
       const spec = districtMorphSpecs.get(dist.id);
       if (!spec) continue;
@@ -518,8 +560,14 @@ export const StoryMap = memo(function StoryMap({
       const effectiveFill = isSplittingHere
         ? prevState.fill
         : lerpHex(prevState.fill, nextState.fill, localEased);
+      // Kecamatan yang sedang ditunjuk narator diwarnai walau eranya masih gelap.
+      const isNarratorTarget =
+        narratorTargetId === dist.id &&
+        !isSplittingHere &&
+        nextState.fill === LOCKED_PRESET.palette.mergedFill;
+      const displayFill = isNarratorTarget ? dist.color : effectiveFill;
       const cliffColor = darkenColor(
-        isSplittingHere ? lerpHex(prevState.fill, nextState.fill, localEased) : effectiveFill,
+        isSplittingHere ? lerpHex(prevState.fill, nextState.fill, localEased) : displayFill,
         0.41,
       );
 
@@ -531,7 +579,12 @@ export const StoryMap = memo(function StoryMap({
         strokeWidth = 1.2;
       } else if (splitAlpha < 0.05) {
         // Video referensi: di era gelap batas kecamatan tetap kelihatan (garis tipis terang).
-        strokeColor = autonomyAlpha < 0.55 ? 'rgba(148,197,219,0.55)' : effectiveFill;
+        // Kecamatan yang sedang ditunjuk narator: garis putih seperti kecamatan berwarna.
+        strokeColor = isNarratorTarget
+          ? 'rgba(255,255,255,0.92)'
+          : autonomyAlpha < 0.55
+            ? 'rgba(148,197,219,0.55)'
+            : effectiveFill;
         strokeWidth = 1.2;
       } else if (era.highlightIds.includes(dist.id) && localEased > 0.25 && localEased < 0.99) {
         strokeColor = LOCKED_PRESET.palette.gold;
@@ -571,7 +624,7 @@ export const StoryMap = memo(function StoryMap({
       const baseEl = basePathRefs.current[dist.id];
       if (baseEl) {
         if (touchesSeam) baseEl.setAttribute('d', pathD);
-        baseEl.setAttribute('fill', effectiveFill);
+        baseEl.setAttribute('fill', displayFill);
         const restOpacity = 0.88 + 0.04 * autonomyAlpha * (1 - transferredAlpha);
         const highlightBoost = era.highlightIds.includes(dist.id)
           ? 0.06 * Math.min(1, Math.max(0, (localEased - 0.2) / 0.3))
@@ -643,7 +696,8 @@ export const StoryMap = memo(function StoryMap({
 
         const isTransferred =
           nextState.isTransferred && (prevState.isTransferred || eased > 0.55);
-        const isMerged = autonomyAlpha < 0.55;
+        // Kecamatan yang sedang ditunjuk narator memakai gaya label kecamatan berwarna.
+        const isMerged = autonomyAlpha < 0.55 && narratorTargetId !== dist.id;
 
         let rawLabelX = dist.labelPos[0];
         let rawLabelY = dist.labelPos[1];
