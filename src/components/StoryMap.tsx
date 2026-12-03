@@ -122,16 +122,18 @@ const StaticRegenciesAndSea = memo(function StaticRegenciesAndSea({ story }: { s
             <g key={n.id}>
               <path
                 fill={
-                  isHighlight
+                  n.fill ??
+                  (isHighlight
                     ? LOCKED_PRESET.palette.neighborHighlightFill
-                    : LOCKED_PRESET.palette.neighborFill
+                    : LOCKED_PRESET.palette.neighborFill)
                 }
                 stroke={
-                  isHighlight
+                  n.stroke ??
+                  (isHighlight
                     ? LOCKED_PRESET.palette.neighborHighlightStroke
-                    : LOCKED_PRESET.palette.neighborStroke
+                    : LOCKED_PRESET.palette.neighborStroke)
                 }
-                strokeWidth={1.5}
+                strokeWidth={n.stroke ? 2 : 1.5}
                 strokeLinejoin="round"
                 d={n.pathD}
               />

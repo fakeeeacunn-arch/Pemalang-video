@@ -72,6 +72,9 @@ export interface StoryNeighbor {
   labelPos: Point;
   pathD: string;
   tone?: 'default' | 'highlight';
+  /** Warna isi & garis batas per wilayah (bila kosong pakai palet tone). */
+  fill?: string;
+  stroke?: string;
 }
 
 export interface StoryContourPath {
