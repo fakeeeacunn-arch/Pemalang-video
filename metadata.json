@@ -1,0 +1,8 @@
+{
+  "name": "Remix Petualangan Peta Kendal",
+  "description": "Peta sejarah interaktif pemekaran wilayah kecamatan Kabupaten Kendal dari sebelum 1976 hingga kini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

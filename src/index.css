@@ -1,0 +1,397 @@
+@import "tailwindcss";
+
+:root {
+  --page-bg: #030b10;
+  --sea-top: #103f54;
+  --sea-mid: #092635;
+  --sea-abyss: #041118;
+  --gold: #ffd23f;
+  --coral: #ff5a5f;
+  --emerald: #34d399;
+  --sky: #38bdf8;
+  --font-ui: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--page-bg);
+  color: #f8fafc;
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.sea-backdrop {
+  background:
+    radial-gradient(ellipse 68% 48% at 48% 24%, rgba(56, 189, 248, 0.14) 0%, transparent 72%),
+    radial-gradient(ellipse 115% 88% at 50% 30%, var(--sea-top) 0%, var(--sea-mid) 56%, var(--sea-abyss) 100%);
+}
+
+.sea-grid {
+  background-image:
+    linear-gradient(to right, rgba(186, 230, 253, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(186, 230, 253, 0.14) 1px, transparent 1px);
+  background-size: 46px 46px;
+}
+
+.map-vignette {
+  background:
+    radial-gradient(ellipse 76% 64% at 50% 46%, rgba(255, 232, 163, 0.035) 0%, transparent 56%, rgba(3, 10, 15, 0.66) 100%),
+    linear-gradient(180deg, rgba(4, 13, 19, 0.84) 0%, transparent 22%, transparent 70%, rgba(4, 13, 19, 0.92) 100%);
+}
+
+@keyframes floatBob {
+  0%, 100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(3deg);
+  }
+}
+
+@keyframes glowPulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.16);
+  }
+}
+
+@keyframes blinkAnim {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes talkAnim {
+  from {
+    transform: scaleY(calc(1 + var(--talk-amp, 0) * 0.14)) scaleX(calc(1 + var(--talk-amp, 0) * 0.03));
+  }
+  to {
+    transform: scaleY(calc(1 + var(--talk-amp, 0) * 0.72)) scaleX(calc(1 - var(--talk-amp, 0) * 0.06));
+  }
+}
+
+@keyframes sentenceReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes headerReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes calloutPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -86%) scale(0.76);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -104%) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+}
+
+@keyframes waveDriftA {
+  0%, 100% {
+    transform: translateX(-14px) translateY(0px);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translateX(18px) translateY(-3px);
+    opacity: 0.45;
+  }
+}
+
+@keyframes waveDriftB {
+  0%, 100% {
+    transform: translateX(16px) translateY(0px);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translateX(-16px) translateY(3px);
+    opacity: 0.38;
+  }
+}
+
+@keyframes cloudDriftSlow {
+  0% {
+    transform: translateX(-80px);
+    opacity: 0;
+  }
+  15%, 85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(160px);
+    opacity: 0;
+  }
+}
+
+@keyframes goldShimmerDash {
+  to {
+    stroke-dashoffset: -120;
+  }
+}
+
+@keyframes atmCloudDriftA {
+  0% {
+    transform: translate3d(-14%, 0, 0);
+  }
+  100% {
+    transform: translate3d(114%, 0, 0);
+  }
+}
+
+@keyframes atmCloudDriftB {
+  0% {
+    transform: translate3d(112%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-16%, 0, 0);
+  }
+}
+
+@keyframes bottomWaveSwayA {
+  0%, 100% {
+    transform: translate3d(-2.5%, 0px, 0);
+  }
+  50% {
+    transform: translate3d(2.5%, -5px, 0);
+  }
+}
+
+@keyframes bottomWaveSwayB {
+  0%, 100% {
+    transform: translate3d(2.2%, 2px, 0);
+  }
+  50% {
+    transform: translate3d(-2.2%, -4px, 0);
+  }
+}
+
+@keyframes targetRingPulse {
+  0% {
+    transform: scale(0.76);
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(1.48);
+    opacity: 0.16;
+  }
+  100% {
+    transform: scale(1.62);
+    opacity: 0;
+  }
+}
+
+@keyframes pointNudge {
+  0%, 100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(4.5px);
+  }
+}
+
+@keyframes sungkemBow {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, 3px, 0) rotate(4.5deg);
+  }
+}
+
+@keyframes shoutHeboh {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg) scale(1);
+  }
+  18% {
+    transform: translate3d(-3px, -9px, 0) rotate(-6.5deg) scale(1.06);
+  }
+  36% {
+    transform: translate3d(3px, -3px, 0) rotate(6deg) scale(1.03);
+  }
+  54% {
+    transform: translate3d(-2.5px, -10px, 0) rotate(-5.5deg) scale(1.07);
+  }
+  72% {
+    transform: translate3d(2.5px, -2px, 0) rotate(5deg) scale(1.02);
+  }
+}
+
+@keyframes ctaReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-float-bob {
+  will-change: transform;
+  animation: floatBob 3.2s ease-in-out infinite;
+}
+
+.animate-glow-pulse {
+  animation: glowPulse 1.4s ease-in-out infinite;
+}
+
+.animate-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blinkAnim 4s infinite;
+}
+
+.animate-talk {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: talkAnim 0.14s ease-in-out infinite alternate;
+}
+
+.animate-sentence-reveal {
+  animation: sentenceReveal 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-header-reveal {
+  animation: headerReveal 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-callout-pop {
+  animation: calloutPop 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-wave-a {
+  will-change: transform, opacity;
+  animation: waveDriftA 6.5s ease-in-out infinite;
+}
+
+.animate-wave-b {
+  will-change: transform, opacity;
+  animation: waveDriftB 8s ease-in-out infinite;
+}
+
+.animate-cloud-slow {
+  will-change: transform, opacity;
+  animation: cloudDriftSlow 28s linear infinite;
+}
+
+.animate-cloud-slower {
+  will-change: transform, opacity;
+  animation: cloudDriftSlow 38s linear infinite;
+  animation-delay: -14s;
+}
+
+.animate-gold-shimmer {
+  animation: goldShimmerDash 3.6s linear infinite;
+}
+
+.animate-atm-cloud-a {
+  will-change: transform;
+  animation: atmCloudDriftA 78s linear infinite;
+}
+
+.animate-atm-cloud-b {
+  will-change: transform;
+  animation: atmCloudDriftB 96s linear infinite;
+  animation-delay: -38s;
+}
+
+.animate-atm-cloud-c {
+  will-change: transform;
+  animation: atmCloudDriftA 112s linear infinite;
+  animation-delay: -52s;
+}
+
+.animate-bottom-wave-a {
+  will-change: transform;
+  animation: bottomWaveSwayA 11s ease-in-out infinite;
+}
+
+.animate-bottom-wave-b {
+  will-change: transform;
+  animation: bottomWaveSwayB 14.5s ease-in-out infinite;
+}
+
+.animate-target-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: targetRingPulse 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-point-nudge {
+  animation: pointNudge 0.85s ease-in-out infinite;
+}
+
+.animate-sungkem-bow {
+  transform-origin: 50% 78%;
+  will-change: transform;
+  animation: sungkemBow 2.4s ease-in-out infinite;
+}
+
+.animate-shout-heboh {
+  transform-origin: 50% 76%;
+  will-change: transform;
+  animation: shoutHeboh 0.44s ease-in-out infinite;
+}
+
+.animate-cta-reveal {
+  animation: ctaReveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-bob,
+  .animate-glow-pulse,
+  .animate-blink,
+  .animate-talk,
+  .animate-sentence-reveal,
+  .animate-header-reveal,
+  .animate-wave-a,
+  .animate-wave-b,
+  .animate-cloud-slow,
+  .animate-cloud-slower,
+  .animate-gold-shimmer,
+  .animate-atm-cloud-a,
+  .animate-atm-cloud-b,
+  .animate-atm-cloud-c,
+  .animate-bottom-wave-a,
+  .animate-bottom-wave-b,
+  .animate-target-ring,
+  .animate-point-nudge,
+  .animate-sungkem-bow,
+  .animate-shout-heboh,
+  .animate-cta-reveal {
+    animation: none;
+  }
+}
