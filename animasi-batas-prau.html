@@ -33,6 +33,14 @@
     tempat dan sudah diperbaiki; label pendaki diuji lewat cincin MENTAH
     mentah — cincin ISIAN yang dipaksa ke puncak menimpa wilayah tetangga
     di dekat puncak).
+    REVISI 5 Des 15.20 WIB (atas pertanyaan Tuan "titik awalnya beneran?"):
+    titik awal LAMA ternyata perkiraan saya (meleset 0,9–4,2 km) — kini
+    DIPINDAH ke titik asli OpenStreetMap (node Basecamp/desa). Rute asli
+    OSM dipakai untuk 4 jalur (Patak Banteng, Wates, Kalilembu,
+    Dwarawati); 5 jalur sisanya masih garis perkiraan (Bezier).
+    Catatan: Basecamp Dwarawati (OSM) jatuh 35 m dari garis batas
+    Batang/Banjarnegara versi BPS — praktis di perbatasan; label tetap
+    Banjarnegara (desa dan jalurnya Banjarnegara).
   TAHAP 3 — NARASI DAN KONTROL ........................... BELUM
   TAHAP 4 — FITUR TAMBAHAN ............................... BELUM
   TAMBAHAN — mode cadangan SVG, panel kredit,
@@ -497,20 +505,35 @@ const SKALA_WAKTU = 1;
 const WARNA_KAB = { Wonosobo: '#ff8c1a', Batang: '#3b82f6', Kendal: '#22c55e', Temanggung: '#a855f7' };
 const ABU = '#9ca3af'; // garis Banjarnegara (Adegan 5) — abu-abu, sesuai brief
 
-// ——— Jalur pendakian (koordinat basecamp perkiraan -> puncak) ———
+// ——— Jalur pendakian: titik awal ASLI dari OpenStreetMap ———
+// Node OSM (diunduh 5 Des 2026): Basecamp Patakbanteng, Kalilembu
+// (hamlet), Basecamp Igirmranak, Ngelak (hamlet), Pranten (hamlet),
+// Kenjuran (hamlet), Basecamp Wates, Basecamp Dwarawati, Dieng Kulon
+// (village). Arah di 'ket' sudah dicocokkan dengan titik aslinya
+// (Igirmranak ternyata dari tenggara, bukan barat daya).
 const JALUR = [
-  { nama: 'Patak Banteng', kab: 'Wonosobo', awal: [-7.2125, 109.9175], ket: 'Jalur paling populer, dari selatan.' },
-  { nama: 'Kalilembu', kab: 'Wonosobo', awal: [-7.2060, 109.9120], ket: 'Dari barat daya, Kabupaten Wonosobo.' },
-  { nama: 'Igirmranak', kab: 'Wonosobo', awal: [-7.2150, 109.9150], ket: 'Dari barat daya, Kabupaten Wonosobo.' },
-  { nama: 'Ngelak', kab: 'Batang', awal: [-7.1645, 109.9195], ket: 'Dari utara, Kabupaten Batang.' },
-  { nama: 'Pranten', kab: 'Batang', awal: [-7.1665, 109.9035], ket: 'Dari barat laut, Kabupaten Batang.' },
-  { nama: 'Kenjuran', kab: 'Kendal', awal: [-7.1845, 109.9535], ket: 'Dari timur, Kabupaten Kendal.' },
-  { nama: 'Wates', kab: 'Temanggung', awal: [-7.2085, 109.9445], ket: 'Dari tenggara, Kabupaten Temanggung.' },
+  { id: 'patak', nama: 'Patak Banteng', kab: 'Wonosobo', awal: [-7.2095867, 109.9254258], ket: 'Jalur paling populer, dari selatan.' },
+  { id: 'kalilembu', nama: 'Kalilembu', kab: 'Wonosobo', awal: [-7.2024631, 109.9203903], ket: 'Dari barat daya, Kabupaten Wonosobo.' },
+  { id: 'igirmranak', nama: 'Igirmranak', kab: 'Wonosobo', awal: [-7.2235331, 109.9517797], ket: 'Dari tenggara, Kabupaten Wonosobo.' },
+  { id: 'ngelak', nama: 'Ngelak', kab: 'Batang', awal: [-7.1479267, 109.9172902], ket: 'Dari utara, Kabupaten Batang.' },
+  { id: 'pranten', nama: 'Pranten', kab: 'Batang', awal: [-7.1783484, 109.9041964], ket: 'Dari barat laut, Kabupaten Batang.' },
+  { id: 'kenjuran', nama: 'Kenjuran', kab: 'Kendal', awal: [-7.1828424, 109.973402], ket: 'Dari timur, Kabupaten Kendal.' },
+  { id: 'wates', nama: 'Wates', kab: 'Temanggung', awal: [-7.2253571, 109.9596511], ket: 'Dari tenggara, Kabupaten Temanggung.' },
 ];
 const JALUR_BANJAR = [
-  { nama: 'Dwarawati', awal: [-7.2200, 109.9000] },
-  { nama: 'Dieng Kulon', awal: [-7.2145, 109.9045] },
+  { id: 'dwarawati', nama: 'Dwarawati', kab: 'Banjarnegara', awal: [-7.1955669, 109.9127706] },
+  { id: 'diengkulon', nama: 'Dieng Kulon', kab: 'Banjarnegara', awal: [-7.2011721, 109.9083638] },
 ];
+// RUTE ASLI dari OpenStreetMap (diunduh 5 Des 2026).
+// 'via Dieng' dipakai untuk Dwarawati: ruas itu mulai paling dekat
+// dengan Basecamp Dwarawati (570 m) dibanding Dieng Kulon (930 m).
+const RUTE_ASLI = {
+  patak: [[-7.209587, 109.925426], [-7.206914, 109.925925], [-7.208906, 109.926937], [-7.209528, 109.929329], [-7.207386, 109.929013], [-7.205997, 109.930874], [-7.203466, 109.932608], [-7.202570, 109.935071], [-7.201813, 109.935505], [-7.199585, 109.933371], [-7.197657, 109.933046], [-7.194297, 109.931378], [-7.193270, 109.930310], [-7.192666, 109.928629], [-7.187590, 109.924049]],
+  wates: [[-7.225357, 109.959651], [-7.222813, 109.958523], [-7.217702, 109.955704], [-7.214655, 109.952003], [-7.212520, 109.951099], [-7.212071, 109.949802], [-7.209945, 109.948013], [-7.209463, 109.946934], [-7.210370, 109.944835], [-7.210285, 109.942911], [-7.209024, 109.940787], [-7.207894, 109.939783], [-7.206340, 109.940003], [-7.205081, 109.938885], [-7.202348, 109.938185], [-7.200910, 109.936940], [-7.200983, 109.935931], [-7.201617, 109.935459], [-7.199585, 109.933371], [-7.197657, 109.933046], [-7.194297, 109.931378], [-7.193270, 109.930310], [-7.192666, 109.928629], [-7.187590, 109.924049]],
+  kalilembu: [[-7.202463, 109.920390], [-7.201774, 109.920300], [-7.199663, 109.919610], [-7.199662, 109.920352], [-7.197864, 109.921812], [-7.195585, 109.922438], [-7.194005, 109.922370], [-7.192481, 109.921225], [-7.191219, 109.921822], [-7.190892, 109.922865], [-7.189014, 109.922630], [-7.187537, 109.923718]],
+  dwarawati: [[-7.195567, 109.912771], [-7.199143, 109.916597], [-7.196981, 109.917422], [-7.196184, 109.916498], [-7.195146, 109.916958], [-7.194070, 109.918519], [-7.192968, 109.918845], [-7.190758, 109.917907], [-7.189656, 109.918944], [-7.189013, 109.921398], [-7.188125, 109.922170]],
+};
+
 
 const tunggu = ms => new Promise(r => setTimeout(r, ms * SKALA_WAKTU));
 
@@ -575,18 +598,21 @@ const lapisanJalur = []; // penanda + garis jalur (dihapus tiap pengulangan)
 
 // Gambar satu jalur: penanda + label di basecamp, garis rute digambar
 // (efek menggambar), lalu garis akhir putus-putus seperti jalur pendakian.
-function gambarJalur(awal, warna, nama, kab) {
-  const garis = L.polyline(jalurMelengkung(awal, PUNCAK), {
+// Bila ada rute asli OSM (RUTE_ASLI), garisnya mengikuti jalur beneran;
+// kalau tidak, garisnya kurva perkiraan (Bezier) dari basecamp ke puncak.
+function gambarJalur(j, warna) {
+  const titik = RUTE_ASLI[j.id] || jalurMelengkung(j.awal, PUNCAK);
+  const garis = L.polyline(titik, {
     color: warna, weight: 3, opacity: 0,
     className: 'garis-batas', interactive: false
   }).addTo(peta);
-  const penanda = L.circleMarker(awal, {
+  const penanda = L.circleMarker(j.awal, {
     radius: 5, color: warna, weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false
   }).addTo(peta);
-  const label = L.marker(awal, {
+  const label = L.marker(j.awal, {
     icon: L.divIcon({
       className: '',
-      html: `<div class="label-jalur"><span class="titik" style="background:${warna}"></span>${nama}${kab ? ' · ' + kab : ''}</div>`,
+      html: `<div class="label-jalur"><span class="titik" style="background:${warna}"></span>${j.nama}${j.kab ? ' · ' + j.kab : ''}</div>`,
       iconSize: [0, 0]
     }),
     interactive: false, keyboard: false
@@ -703,10 +729,13 @@ function animasiPendaki(durasiMs) {
 // ——— Adegan 4: terbang ke tiap jalur pendakian ———
 async function jalankanSemuaJalur() {
   for (const j of JALUR) {
-    const tengah = [(j.awal[0] + PUNCAK[0]) / 2, (j.awal[1] + PUNCAK[1]) / 2];
+    const rute = RUTE_ASLI[j.id];
+    const tengah = rute
+      ? rute[Math.floor(rute.length / 2)]
+      : [(j.awal[0] + PUNCAK[0]) / 2, (j.awal[1] + PUNCAK[1]) / 2];
     tampilkanAdegan(4, 'Jalur Pendakian', `${j.nama} · ${j.kab}`, j.ket);
     await terbang(tengah, 15, 1.8);
-    await gambarJalur(j.awal, WARNA_KAB[j.kab], j.nama, j.kab);
+    await gambarJalur(j, WARNA_KAB[j.kab]);
     await tunggu(500);
   }
 }
@@ -731,9 +760,9 @@ const ADEGAN = [
     aksi: jalankanSemuaJalur, tahan: 0 },
   { no: 5, nama: 'Jalur Banjarnegara', judul: 'Dwarawati & Dieng Kulon — Banjarnegara',
     teks: 'Banjarnegara hanya dilalui dua jalur ini &mdash; sedangkan puncaknya tetap batas empat kabupaten.',
-    terbang: { ke: [-7.2220, 109.9280], zoom: 13, durasi: 2.2 },
+    terbang: { ke: [-7.1940, 109.9170], zoom: 13, durasi: 2.2 },
     aksi: async () => {
-      for (const j of JALUR_BANJAR) await gambarJalur(j.awal, ABU, j.nama, 'Banjarnegara');
+      for (const j of JALUR_BANJAR) await gambarJalur(j, ABU);
     },
     tahan: 4000 },
   { no: 6, nama: 'Sabana Puncak', judul: 'Sabana di atas awan',
