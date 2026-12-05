@@ -7,9 +7,13 @@
 <!--
   ANIMASI PERBATASAN PUNCAK PRAU — satu berkas HTML + CSS + JavaScript
   =====================================================================
-  TAHAP 1 — PETA DAN BATAS (selesai)
+  TAHAP 1 — PETA DAN BATAS (selesai, gaya repo "Petualangan Peta")
     · Peta Leaflet (CDN cdnjs), basemap satelit Esri World Imagery
     · Batas 4 kabupaten digambar bertahap lalu menyala halus
+    · Gelap dulu, warna mekar belakangan; sorotan pindah ke kabupaten
+      yang sedang digambar, yang sudah selesai meredup; finale keempatnya
+      mekar bersama
+    · Joni si pemandu berdiri di barat daya puncak
     · Isian transparan, label kabupaten, legenda, penanda puncak berdenyut
   TAHAP 2 — ADEGAN DAN KAMERA (flyTo yang halus) ......... BELUM
   TAHAP 3 — NARASI DAN KONTROL ........................... BELUM
@@ -88,6 +92,32 @@
   }
   .label-puncak::before { display: none; }
 
+  /* ——— Lencana tahap (ciri khas repo: lencana adegan) ——— */
+  .lencana {
+    display: inline-block; margin-top: 5px;
+    border: 1px solid rgba(255, 210, 63, 0.65); color: #ffd23f;
+    border-radius: 999px; padding: 2px 8px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+  }
+
+  /* ——— Joni si pemandu (ciri khas repo: narator tetap di layar) ——— */
+  .joni-layar {
+    position: absolute; left: 50%; bottom: 14px; z-index: 1000;
+    transform: translateX(-50%); pointer-events: none;
+    opacity: 0; transition: opacity .7s ease;
+  }
+  .joni-layar.muncul { opacity: 1; }
+  .joni-layar svg { width: 56px; height: 61px; display: block; }
+  .joni-bob { animation: joni-bob 2.6s ease-in-out infinite; }
+  @keyframes joni-bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  @media (max-width: 600px) {
+    .joni-layar { left: auto; right: 10px; top: 10px; bottom: auto; transform: none; }
+    .joni-layar svg { width: 48px; height: 52px; }
+  }
+
   /* ——— Layar kecil (HP portrait): judul mengecil, legenda pindah ke bawah ——— */
   @media (max-width: 600px) {
     .judul { max-width: 58vw; padding: 6px 10px; }
@@ -115,7 +145,62 @@
 <div class="judul">
   <h1>Puncak Prau: Satu Titik, Empat Kabupaten</h1>
   <p>Dataran Tinggi Dieng, Jawa Tengah &middot; 2.565 mdpl</p>
+  <span class="lencana">Tahap 1 &middot; Peta dan Batas</span>
 </div>
+
+<!-- Joni si pemandu: narator tetap di layar (bukan penanda peta), seperti di
+     aplikasi repo "Petualangan Peta" — petanya yang bergerak di belakangnya. -->
+<div id="joni" class="joni-layar" aria-hidden="true"><div class="joni-bob">
+<svg viewBox="0 0 100 108" aria-hidden="true">
+  <defs>
+    <linearGradient id="beskapGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1b4358"/><stop offset="100%" stop-color="#091f2c"/>
+    </linearGradient>
+    <linearGradient id="blangkonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#945a37"/><stop offset="100%" stop-color="#4e2b18"/>
+    </linearGradient>
+    <radialGradient id="joniSkinGrad" cx="38%" cy="32%">
+      <stop offset="0%" stop-color="#ffe5cc"/><stop offset="100%" stop-color="#f0ba8e"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="50" cy="103" rx="22" ry="4.2" fill="rgba(2,9,16,0.44)"/>
+  <path d="M 25 94 Q 50 100 75 94 L 73 101 Q 50 106 27 101 Z" fill="#7c4a2d" stroke="#ffd23f" stroke-width="1.2"/>
+  <path d="M 23 95 C 23 78 32 71 50 71 C 68 71 77 78 77 95 Q 50 100 23 95 Z" fill="url(#beskapGrad)" stroke="#ffd23f" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M 41 72 L 54 79 L 54 96" fill="none" stroke="rgba(255,210,63,0.75)" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M 38 70.5 Q 50 75.5 62 70.5 L 60 76 Q 50 80.5 40 76 Z" fill="#0a2330" stroke="#ffd23f" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="50" cy="81" r="1.7" fill="#ffd23f"/><circle cx="50" cy="87" r="1.7" fill="#ffd23f"/><circle cx="50" cy="93" r="1.7" fill="#ffd23f"/>
+  <ellipse cx="52" cy="33" rx="8" ry="7" fill="#5c341d" stroke="#ffd23f" stroke-width="1.5" opacity="0.55"/>
+  <circle cx="20.5" cy="48" r="5.3" fill="#f0ba8e" stroke="#071e29" stroke-width="2"/>
+  <circle cx="79.5" cy="48" r="5.3" fill="#f0ba8e" stroke="#071e29" stroke-width="2"/>
+  <ellipse cx="50" cy="46.5" rx="28.5" ry="26.5" fill="url(#joniSkinGrad)" stroke="#ffd23f" stroke-width="2.6"/>
+  <g opacity="0.42">
+    <ellipse cx="32.5" cy="53.5" rx="5.8" ry="3.8" fill="#ff6b81"/>
+    <ellipse cx="67.5" cy="53.5" rx="5.8" ry="3.8" fill="#ff6b81"/>
+  </g>
+  <path d="M 33.5 38.2 Q 39 35 44.5 37.8" fill="none" stroke="#3d2112" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M 55.5 37.8 Q 61 35 66.5 38.2" fill="none" stroke="#3d2112" stroke-width="2.3" stroke-linecap="round"/>
+  <ellipse cx="39" cy="46.2" rx="5.2" ry="5.9" fill="#ffffff"/>
+  <ellipse cx="61" cy="46.2" rx="5.2" ry="5.9" fill="#ffffff"/>
+  <circle cx="39" cy="46.6" r="3.4" fill="#071e29"/><circle cx="61" cy="46.6" r="3.4" fill="#071e29"/>
+  <circle cx="40.3" cy="44.9" r="1.4" fill="#ffffff"/><circle cx="62.3" cy="44.9" r="1.4" fill="#ffffff"/>
+  <circle cx="37.6" cy="48.2" r="0.7" fill="#bae6fd"/><circle cx="59.6" cy="48.2" r="0.7" fill="#bae6fd"/>
+  <g opacity="0.25">
+    <path d="M 39 42.6 L 39.6 44.2 L 41.2 44.8 L 39.6 45.4 L 39 47 L 38.4 45.4 L 36.8 44.8 L 38.4 44.2 Z" fill="#fffbeb" transform="translate(39,44.8) scale(0.28) translate(-39,-44.8)"/>
+    <path d="M 61 42.6 L 61.6 44.2 L 63.2 44.8 L 61.6 45.4 L 61 47 L 60.4 45.4 L 58.8 44.8 L 60.4 44.2 Z" fill="#fffbeb" transform="translate(61,44.8) scale(0.28) translate(-61,-44.8)"/>
+  </g>
+  <path d="M 48.8 50.8 Q 50 52.8 51.4 51.6" fill="none" stroke="#c98b5b" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M 42.2 56.2 Q 50 59.5 57.8 56.2" fill="none" stroke="#071e29" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="rotate(-7.5 50 35)">
+    <path d="M 20.5 35.5 C 19.5 16 33 9.5 50 9.5 C 67 9.5 80.5 16 79.5 35.5 Q 50 28 20.5 35.5 Z" fill="url(#blangkonGrad)" stroke="#ffd23f" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M 35 21.5 L 39 17.5 L 43 21.5 L 39 25.5 Z M 46 19 L 50 15 L 54 19 L 50 23 Z M 57 21.5 L 61 17.5 L 65 21.5 L 61 25.5 Z" fill="rgba(255,210,63,0.32)"/>
+    <path d="M 20.5 34.5 Q 50 26.5 79.5 34.5 L 78.2 39.2 Q 50 32 21.8 39.2 Z" fill="#63361e" stroke="#ffd23f" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M 25 33 Q 50 27.2 75 33" fill="none" stroke="rgba(255,210,63,0.55)" stroke-width="1"/>
+    <circle cx="50" cy="30.8" r="2.4" fill="#ffd23f" stroke="#4e2b18" stroke-width="0.9"/>
+  </g>
+  <text x="84" y="17" font-size="12" text-anchor="middle" fill="#ffd23f">&#10022;</text>
+  <text x="16" y="22" font-size="9.5" text-anchor="middle" fill="#bae6fd" opacity="0.78">&#10022;</text>
+</svg>
+</div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script>
@@ -158,6 +243,9 @@ L.marker(PUNCAK, { icon: ikonPuncak, interactive: false, keyboard: false })
     permanent: true, direction: 'top', offset: [0, -22], className: 'label-puncak'
   });
 
+// ——— Joni si pemandu: narator tetap di layar (HTML, bukan penanda peta) ———
+setTimeout(() => document.getElementById('joni').classList.add('muncul'), 400);
+
 // ——— Legenda kecil (pojok kanan atas) ———
 const legenda = L.control({ position: 'topright' });
 legenda.onAdd = function () {
@@ -181,19 +269,36 @@ legenda.addTo(peta);
 const DURASI_GAMBAR = 1400; // ms per kabupaten
 const JEDA_ANTAR = 350;     // ms antar kabupaten
 
-function gambarBatas(k, mulaiMs) {
-  // Poligon: isian transparan tipis + garis warna sesuai kabupaten.
+// ——— Sorotan narator (ciri khas repo): kabupaten yang sedang digambar
+//     menyala penuh, yang sudah selesai meredup; di akhir semuanya
+//     mekar bersama. ———
+const daftarPoligon = []; // { k, poligon, label, selesai }
+
+function redupkan(item) {
+  item.poligon.setStyle({ opacity: 0.5, fillOpacity: 0.04 });
+  const path = item.poligon.getElement();
+  if (path) path.classList.remove('menyala');
+}
+function terangkan(item) {
+  item.poligon.setStyle({ opacity: 1, fillOpacity: 0.12 });
+  const path = item.poligon.getElement();
+  if (path) path.classList.add('menyala');
+}
+
+function gambarBatas(k, mulaiMs, terakhir) {
+  // "Gelap dulu": garis mulai tipis dan pucat, lalu mekar saat selesai.
   const poligon = L.polygon(k.ring, {
     color: k.warna,
-    weight: 3,
+    weight: 2,
+    opacity: 0,          // tidak terlihat dulu; muncul pucat saat mulai digambar
     lineCap: k.pola === 'dot' ? 'round' : 'butt',
     fillColor: k.warna,
-    fillOpacity: 0,          // isian muncul setelah garis selesai digambar
+    fillOpacity: 0,          // isian muncul saat mekar
     className: 'garis-batas ' + k.nama.toLowerCase(),
     interactive: false
   }).addTo(peta);
 
-  // Label nama kabupaten (muncul bersama garisnya).
+  // Label nama kabupaten (muncul bersama mekarnya garis).
   const label = L.marker(k.label, {
     icon: L.divIcon({
       className: '',
@@ -203,9 +308,16 @@ function gambarBatas(k, mulaiMs) {
     interactive: false, keyboard: false
   }).addTo(peta);
 
+  const item = { k, poligon, label, selesai: false };
+  daftarPoligon.push(item);
+
   setTimeout(() => {
+    // Sorotan pindah ke kabupaten ini; yang sudah selesai meredup.
+    daftarPoligon.forEach(it => { if (it !== item && it.selesai) redupkan(it); });
     const path = poligon.getElement();
     if (!path) { nyalakan(); return; }
+    // Garis baru terlihat (pucat) saat mulai digambar.
+    poligon.setStyle({ opacity: 0.45 });
     // Efek menggambar: garis utuh disembunyikan lewat dashoffset, lalu dibuka.
     const panjang = path.getTotalLength();
     path.style.strokeDasharray = String(panjang);
@@ -220,15 +332,20 @@ function gambarBatas(k, mulaiMs) {
     if (path) {
       // Pola garis akhir (aksesibilitas: beda pola selain warna).
       path.style.strokeDasharray = k.dash || 'none';
-      path.classList.add('menyala');
     }
-    poligon.setStyle({ fillOpacity: 0.12 }); // isian tipis muncul
+    poligon.setStyle({ weight: 3 }); // garis menebal saat mekar
+    item.selesai = true;
+    terangkan(item);
     const elLabel = label.getElement();
     if (elLabel) elLabel.querySelector('.label-kab').classList.add('tampil');
+    if (terakhir) {
+      // Finale: keempat kabupaten mekar bersama.
+      setTimeout(() => daftarPoligon.forEach(terangkan), 600);
+    }
   }
 }
 
-BATAS.forEach((k, i) => gambarBatas(k, i * (DURASI_GAMBAR + JEDA_ANTAR)));
+BATAS.forEach((k, i) => gambarBatas(k, i * (DURASI_GAMBAR + JEDA_ANTAR), i === BATAS.length - 1));
 </script>
 </body>
 </html>
