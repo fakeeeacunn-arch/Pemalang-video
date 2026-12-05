@@ -52,7 +52,17 @@
     manual dimatikan; saat Jeda, dibuka lagi supaya pengguna bisa
     menjelajah. Bila ubin satelit gagal dimuat, tampil pesan
     "Citra satelit tidak dapat dimuat" di atas latar gelap.
-  TAHAP 4 — FITUR TAMBAHAN ............................... BELUM
+  TAHAP 4 — FITUR TAMBAHAN ............................... SELESAI
+    Profil ketinggian per jalur (Canvas; data SRTM 90 m, perkiraan)
+    tampil di kartu saat Adegan 4; banding satelit vs OpenTopoMap
+    (slider + garis pemisah) tampil di Adegan 3; kuis penutup 3 soal
+    muncul setelah satu putaran penuh (sekali saja); panel Etika
+    Mendaki dibuka lewat tombol di kiri bawah.
+    Mode 3D (MapLibre + terrain) DILEWATI: rute gratisnya ada (MapLibre
+    GL JS + ubin DEM terrarium, tanpa token), tetapi peramban uji di
+    sini tidak punya WebGL — jadi mode 3D tidak bisa dijalankan dan
+    diperiksa dari sini. Dibangun bila Tuan minta dan bisa dicek
+    langsung di peramban beliau.
   TAMBAHAN — mode cadangan SVG, panel kredit,
              tombol Rekam ................................ BELUM
 
@@ -195,6 +205,73 @@
 
   /* ——— Peta terkunci (Tahap 3): tombol zoom ikut dimatikan ——— */
   #peta.terkunci .leaflet-control-zoom { pointer-events: none; opacity: 0.35; }
+
+  /* ——— Grafik profil ketinggian (Tahap 4, di dalam kartu adegan) ——— */
+  #grafik-ketinggian {
+    display: block; width: 100%; height: 110px; margin-top: 9px;
+    background: rgba(255,255,255,0.04); border-radius: 8px;
+  }
+  #ket-profil { margin: 4px 0 0; font-size: 11px; color: #94a3b8; }
+  #grafik-ketinggian[hidden], #ket-profil[hidden] { display: none; }
+
+  /* ——— Banding satelit vs topo (Tahap 4, di dalam kartu adegan) ——— */
+  #banding { margin-top: 9px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,0.14); }
+  #banding[hidden] { display: none; }
+  #banding .banding-label { display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
+  #banding .banding-label .banding-judul { color: #e2e8f0; font-weight: 700; }
+  #geser-banding { width: 100%; accent-color: #ffd23f; cursor: pointer; }
+  #pemisah-banding {
+    position: absolute; top: 0; bottom: 0; left: 50%; z-index: 900;
+    width: 0; border-left: 2px solid #ffd23f; pointer-events: none;
+    box-shadow: 0 0 6px rgba(255, 210, 63, 0.8);
+  }
+  #pemisah-banding[hidden] { display: none; }
+
+  /* ——— Tombol samping (Tahap 4): Etika Mendaki ——— */
+  .tombol-samping { position: absolute; left: 10px; bottom: 100px; z-index: 1000; display: flex; flex-direction: column; gap: 6px; }
+  .tombol-samping button {
+    background: rgba(8, 15, 30, 0.85); color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.25); border-radius: 999px;
+    padding: 5px 12px; font: 700 11.5px/1.4 system-ui, sans-serif;
+    cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+  }
+  .tombol-samping button:hover { background: rgba(8, 15, 30, 1); color: #ffd23f; }
+  @media (max-width: 600px) { .tombol-samping { bottom: 96px; } }
+
+  /* ——— Panel tengah (Tahap 4): kuis + etika ——— */
+  .panel-tengah {
+    position: absolute; left: 50%; top: 50%; z-index: 1100;
+    transform: translate(-50%, -50%);
+    width: min(420px, 90vw); max-height: 86vh; overflow-y: auto;
+    background: rgba(8, 15, 30, 0.94); color: #e2e8f0;
+    border: 1px solid rgba(255, 210, 63, 0.5); border-radius: 14px;
+    padding: 16px 18px; box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+  }
+  .panel-tengah[hidden] { display: none; }
+  .panel-tengah h2 { margin: 0 0 8px; font-size: 17px; line-height: 1.3; color: #fff; }
+  .panel-tengah p { margin: 0 0 10px; font-size: 13px; line-height: 1.55; color: #cbd5e1; }
+  .panel-tengah ul { margin: 0 0 12px; padding-left: 20px; font-size: 13px; line-height: 1.7; color: #cbd5e1; }
+  .panel-tengah button {
+    background: rgba(255,255,255,0.08); color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.25); border-radius: 999px;
+    padding: 6px 14px; font: 700 12px/1.4 system-ui, sans-serif; cursor: pointer;
+  }
+  .panel-tengah button:hover { background: rgba(255,255,255,0.16); }
+  .panel-tengah button.utama { border-color: rgba(255,210,63,0.65); color: #ffd23f; }
+  .panel-tengah .lencana-kuis {
+    display: inline-block; margin-bottom: 6px;
+    border: 1px solid rgba(255, 210, 63, 0.65); color: #ffd23f;
+    border-radius: 999px; padding: 2px 8px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+  }
+  #pilihan-kuis { display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px; }
+  #pilihan-kuis button { text-align: left; border-radius: 10px; padding: 8px 12px; }
+  #pilihan-kuis button.benar { background: rgba(34, 197, 94, 0.25); border-color: #22c55e; color: #bbf7d0; }
+  #pilihan-kuis button.salah { background: rgba(239, 68, 68, 0.25); border-color: #ef4444; color: #fecaca; }
+  #pilihan-kuis button:disabled { cursor: default; opacity: 0.85; }
+  #umpan-kuis[hidden] { display: none; }
+  #btn-lanjut-kuis[hidden] { display: none; }
+  #kuis .baris-tombol { display: flex; gap: 8px; }
 
   /* ——— Pesan bila citra satelit gagal dimuat (Tahap 3) ——— */
   #gagal-ubin {
@@ -346,10 +423,47 @@
     <button id="btn-suara" type="button">Suara: Nyala</button>
     <span class="lompat" id="lompat-adegan" title="Lompat ke adegan"></span>
   </div>
+  <div id="banding" hidden>
+    <div class="banding-label"><span>Topo</span><span class="banding-judul">Bandingkan peta</span><span>Satelit</span></div>
+    <input id="geser-banding" type="range" min="0" max="100" value="50" step="1" aria-label="Geser untuk membandingkan citra satelit dan peta topografi">
+  </div>
+  <canvas id="grafik-ketinggian" width="330" height="110" hidden></canvas>
+  <p id="ket-profil" hidden></p>
 </div>
 
 <!-- Pesan bila citra satelit gagal dimuat (Tahap 3). -->
 <div id="gagal-ubin" hidden>Citra satelit tidak dapat dimuat</div>
+
+<!-- Garis pemisah banding satelit/topo (Tahap 4). -->
+<div id="pemisah-banding" hidden></div>
+
+<!-- Tombol samping (Tahap 4). -->
+<div class="tombol-samping">
+  <button id="btn-etika" type="button">Etika Mendaki</button>
+</div>
+
+<!-- Panel etika mendaki (Tahap 4). -->
+<div id="panel-etika" class="panel-tengah" hidden>
+  <h2>Etika Mendaki Prau</h2>
+  <ul>
+    <li>Bawa turun sampahmu &mdash; jangan tinggalkan apa pun di gunung.</li>
+    <li>Jangan memetik edelweiss &mdash; bunga abadi ini dilindungi.</li>
+    <li>Cek kuota dan aturan basecamp sebelum berangkat.</li>
+  </ul>
+  <button id="btn-tutup-etika" type="button">Tutup</button>
+</div>
+
+<!-- Kuis penutup (Tahap 4). -->
+<div id="kuis" class="panel-tengah" hidden>
+  <span class="lencana-kuis" id="lencana-kuis">Soal 1 dari 3</span>
+  <h2 id="soal-kuis"></h2>
+  <div id="pilihan-kuis"></div>
+  <p id="umpan-kuis" hidden></p>
+  <div class="baris-tombol">
+    <button id="btn-lanjut-kuis" class="utama" type="button" hidden>Lanjut</button>
+    <button id="btn-tutup-kuis" type="button">Lewati kuis</button>
+  </div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js">
 </script>
@@ -829,6 +943,7 @@ async function jalankanSemuaJalur() {
       ? rute[Math.floor(rute.length / 2)]
       : [(j.awal[0] + PUNCAK[0]) / 2, (j.awal[1] + PUNCAK[1]) / 2];
     tampilkanAdegan(4, 'Jalur Pendakian', `${j.nama} · ${j.kab}`, j.ket);
+    gambarProfil(j.id);
     await terbang(tengah, 15, 1.8);
     await gambarJalur(j, WARNA_KAB[j.kab]);
     await tunggu(500);
@@ -848,7 +963,7 @@ const ADEGAN = [
   { no: 3, nama: 'Puncak Prau', judul: '2.565 mdpl di atas permukaan laut',
     teks: 'Titik tertingginya <b>2.590 mdpl</b>. &ldquo;Prau&rdquo; berarti perahu &mdash; punggungannya memanjang seperti perahu terbalik.',
     terbang: { ke: PUNCAK, zoom: 14, durasi: 2.5 },
-    aksi: async () => { sorotDieng(false); },
+    aksi: async () => { sorotDieng(false); tampilkanBanding(); },
     tahan: 8500 },
   { no: 4, nama: 'Jalur Pendakian', judul: 'Jalur pendakian',
     teks: 'Tujuh jalur menuju puncak, dari empat kabupaten.',
@@ -884,6 +999,8 @@ const ADEGAN = [
 ];
 
 async function jalankanAdegan(a) {
+  if (a.no !== 4) sembunyikanProfil();
+  if (a.no !== 3) sembunyikanBanding();
   tampilkanAdegan(a.no, a.nama, a.judul, a.teks);
   if (a.terbang) await terbang(a.terbang.ke, a.terbang.zoom, a.terbang.durasi);
   if (a.aksi) await a.aksi();
@@ -892,6 +1009,8 @@ async function jalankanAdegan(a) {
 
 // Kembalikan semuanya ke keadaan awal untuk pengulangan.
 async function resetAnimasi() {
+  sembunyikanProfil();
+  sembunyikanBanding();
   lapisanJalur.forEach(l => peta.removeLayer(l));
   lapisanJalur.length = 0;
   if (pendakiMarker) { pendakiJalan = false; peta.removeLayer(pendakiMarker); pendakiMarker = null; }
@@ -918,6 +1037,11 @@ async function putarAnimasi() {
     for (let i = mulai; i < ADEGAN.length; i++) {
       if (generasi !== gen) break; // ada Replay / lompat adegan
       await jalankanAdegan(ADEGAN[i]);
+    }
+    // Kuis hanya setelah satu putaran penuh dari Adegan 1, sekali saja.
+    if (generasi === gen && mulai === 0 && !kuisSudahTampil) {
+      kuisSudahTampil = true;
+      await tampilkanKuis();
     }
     await resetAnimasi();
   }
@@ -984,6 +1108,7 @@ function aturJeda(mauJeda) {
 function lompatKe(noAdegan) {
   adeganBerikutnya = noAdegan - 1;
   generasi++;
+  if (!elKuis.hidden) tutupKuis(); // kuis ikut tertutup bila sedang tampil
   pendakiJalan = false; // hentikan pendaki bila sedang berjalan
   if (suaraDidukung) { try { speechSynthesis.cancel(); } catch (e) {} }
 }
@@ -1026,6 +1151,173 @@ lapisanSatelit.on('tileload', () => {
   gagalUbin = 0;
   elGagalUbin.hidden = true;
 });
+
+// =====================================================================
+// TAHAP 4 — FITUR TAMBAHAN
+// =====================================================================
+// Profil ketinggian (SRTM 90 m, dihaluskan rata-rata 3 titik, dibatasi 2.565 m).
+// Satu nilai per titik rute RUTE_ASLI + satu titik puncak (2.565 m) di ujung.
+// Sumber: OpenTopoData SRTM90m, diunduh 5 Des 2026 — perkiraan, bukan survei.
+const PROFIL = {"patak":[1989,2014,2048,2099,2171,2275,2400,2502,2558,2565,2565,2565,2565,2550,2548,2565],"wates":[1679,1753,1849,1954,2031,2098,2151,2200,2241,2294,2341,2393,2430,2475,2509,2539,2554,2561,2565,2565,2565,2565,2550,2548,2565],"kalilembu":[2102,2123,2150,2188,2218,2246,2277,2320,2362,2405,2452,2510,2565],"dwarawati":[2143,2171,2195,2224,2245,2277,2323,2366,2418,2455,2506,2565]};
+
+// ——— Profil ketinggian per jalur (Canvas, data SRTM) ———
+const elGrafik = document.getElementById('grafik-ketinggian');
+const elKetProfil = document.getElementById('ket-profil');
+function gambarProfil(idJalur) {
+  const rute = RUTE_ASLI[idJalur];
+  const elev = PROFIL[idJalur];
+  if (!rute || !elev || elev.length !== rute.length + 1) { elGrafik.hidden = true; elKetProfil.hidden = true; return; }
+  const titik = rute.concat([PUNCAK]);
+  const jarak = [0];
+  for (let i = 1; i < titik.length; i++) jarak.push(jarak[i - 1] + jarakM(titik[i - 1], titik[i]));
+  const totalKm = jarak[jarak.length - 1] / 1000;
+  const ctx = elGrafik.getContext('2d');
+  const W = elGrafik.width, H = elGrafik.height;
+  const padKiri = 34, padKanan = 8, padAtas = 8, padBawah = 18;
+  const minM = Math.min.apply(null, elev), maksM = 2565;
+  const px = d => padKiri + (d / jarak[jarak.length - 1]) * (W - padKiri - padKanan);
+  const py = m => padAtas + (1 - (m - minM) / (maksM - minM)) * (H - padAtas - padBawah);
+  ctx.clearRect(0, 0, W, H);
+  ctx.beginPath();
+  ctx.moveTo(px(0), py(elev[0]));
+  elev.forEach((m, i) => ctx.lineTo(px(jarak[i]), py(m)));
+  ctx.lineTo(px(jarak[jarak.length - 1]), H - padBawah);
+  ctx.lineTo(px(0), H - padBawah);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255, 210, 63, 0.18)';
+  ctx.fill();
+  ctx.beginPath();
+  elev.forEach((m, i) => i ? ctx.lineTo(px(jarak[i]), py(m)) : ctx.moveTo(px(0), py(m)));
+  ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#e2e8f0'; ctx.font = '700 11px system-ui, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(elev[0].toLocaleString('id-ID') + ' m', 4, py(elev[0]) + 4);
+  ctx.textAlign = 'right';
+  ctx.fillText('2.565 m', W - 4, py(2565) + 4);
+  ctx.fillStyle = '#94a3b8'; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('0 km', padKiri, H - 5);
+  ctx.textAlign = 'right';
+  ctx.fillText(totalKm.toFixed(1).replace('.', ',') + ' km', W - padKanan, H - 5);
+  elKetProfil.textContent = 'Profil ketinggian \u00b7 SRTM, perkiraan \u00b7 ' + totalKm.toFixed(1).replace('.', ',') + ' km';
+  elGrafik.hidden = false; elKetProfil.hidden = false;
+}
+function sembunyikanProfil() { elGrafik.hidden = true; elKetProfil.hidden = true; }
+
+// ——— Banding satelit vs topografi (OpenTopoMap) ———
+const elBanding = document.getElementById('banding');
+const elGeserBanding = document.getElementById('geser-banding');
+const elPemisah = document.getElementById('pemisah-banding');
+const lapisanTopo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+  maxZoom: 17,
+  attribution: 'Peta topo &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA) &mdash; data &copy; OpenStreetMap, SRTM'
+});
+function aturBanding() {
+  const v = Number(elGeserBanding.value);
+  const wadah = lapisanTopo.getContainer();
+  if (wadah) wadah.style.clipPath = 'inset(0 ' + (100 - v) + '% 0 0)';
+  elPemisah.style.left = v + '%';
+}
+function tampilkanBanding() {
+  if (!peta.hasLayer(lapisanTopo)) lapisanTopo.addTo(peta);
+  elBanding.hidden = false;
+  elPemisah.hidden = false;
+  aturBanding();
+}
+function sembunyikanBanding() {
+  if (peta.hasLayer(lapisanTopo)) peta.removeLayer(lapisanTopo);
+  const wadah = lapisanTopo.getContainer();
+  if (wadah) wadah.style.clipPath = '';
+  elBanding.hidden = true;
+  elPemisah.hidden = true;
+}
+elGeserBanding.addEventListener('input', aturBanding);
+
+// ——— Kuis penutup (3 soal) ———
+const SOAL_KUIS = [
+  { t: 'Kalau kamu berdiri di titik temu puncak Prau, kamu di kabupaten mana?',
+    p: ['Wonosobo', 'Batang', 'Kendal', 'Keempatnya sekaligus'],
+    b: 3, u: 'Puncaknya adalah titik temu Wonosobo, Batang, Kendal, dan Temanggung \u2014 jadi kamu berdiri di keempatnya sekaligus.' },
+  { t: 'Berapa ketinggian Puncak Prau?',
+    p: ['2.565 mdpl', '2.590 mdpl', '2.500 mdpl', '3.000 mdpl'],
+    b: 0, u: 'Puncak Prau 2.565 mdpl; 2.590 mdpl adalah titik tertingginya.' },
+  { t: 'Kabupaten mana yang TIDAK sampai ke puncak Prau?',
+    p: ['Wonosobo', 'Batang', 'Banjarnegara', 'Kendal'],
+    b: 2, u: 'Banjarnegara hanya dilalui jalur Dwarawati dan Dieng Kulon \u2014 puncaknya tetap batas empat kabupaten.' },
+];
+const elKuis = document.getElementById('kuis');
+const elLencanaKuis = document.getElementById('lencana-kuis');
+const elSoalKuis = document.getElementById('soal-kuis');
+const elPilihanKuis = document.getElementById('pilihan-kuis');
+const elUmpanKuis = document.getElementById('umpan-kuis');
+const elBtnLanjutKuis = document.getElementById('btn-lanjut-kuis');
+const elBtnTutupKuis = document.getElementById('btn-tutup-kuis');
+let kuisSudahTampil = false;
+let selesaikanKuis = null;
+let skorKuis = 0, soalKuisKe = 0;
+function tampilkanSoal() {
+  const s = SOAL_KUIS[soalKuisKe];
+  elLencanaKuis.textContent = 'Soal ' + (soalKuisKe + 1) + ' dari ' + SOAL_KUIS.length;
+  elSoalKuis.textContent = s.t;
+  elPilihanKuis.innerHTML = '';
+  s.p.forEach((teks, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = teks;
+    b.addEventListener('click', () => jawabKuis(i));
+    elPilihanKuis.appendChild(b);
+  });
+  elUmpanKuis.hidden = true;
+  elBtnLanjutKuis.hidden = true;
+}
+function jawabKuis(i) {
+  const s = SOAL_KUIS[soalKuisKe];
+  const benar = i === s.b;
+  if (benar) skorKuis++;
+  Array.prototype.forEach.call(elPilihanKuis.children, (b, j) => {
+    b.disabled = true;
+    if (j === s.b) b.classList.add('benar');
+    else if (j === i) b.classList.add('salah');
+  });
+  elUmpanKuis.textContent = (benar ? 'Benar! ' : 'Kurang tepat. ') + s.u;
+  elUmpanKuis.hidden = false;
+  elBtnLanjutKuis.textContent = soalKuisKe + 1 < SOAL_KUIS.length ? 'Soal berikutnya' : 'Lihat skor';
+  elBtnLanjutKuis.hidden = false;
+}
+function tampilkanKuis() {
+  return new Promise(selesai => {
+    selesaikanKuis = selesai;
+    skorKuis = 0; soalKuisKe = 0;
+    elPanelEtika.hidden = true; // kuis menutup panel etika bila sedang terbuka
+    elBtnTutupKuis.textContent = 'Lewati kuis';
+    elKuis.hidden = false;
+    tampilkanSoal();
+  });
+}
+function tutupKuis() {
+  elKuis.hidden = true;
+  if (selesaikanKuis) { const s = selesaikanKuis; selesaikanKuis = null; s(); }
+}
+elBtnLanjutKuis.addEventListener('click', () => {
+  soalKuisKe++;
+  if (soalKuisKe < SOAL_KUIS.length) tampilkanSoal();
+  else {
+    elLencanaKuis.textContent = 'Skor kamu';
+    elSoalKuis.textContent = 'Kamu menjawab ' + skorKuis + ' dari ' + SOAL_KUIS.length + ' dengan benar.';
+    elPilihanKuis.innerHTML = '';
+    elUmpanKuis.hidden = true;
+    elBtnLanjutKuis.hidden = true;
+    elBtnTutupKuis.textContent = 'Mainkan lagi';
+  }
+});
+elBtnTutupKuis.addEventListener('click', () => {
+  const mainLagi = elBtnTutupKuis.textContent === 'Mainkan lagi';
+  tutupKuis();
+  if (mainLagi) lompatKe(1);
+});
+
+// ——— Panel etika mendaki ———
+const elPanelEtika = document.getElementById('panel-etika');
+document.getElementById('btn-etika').addEventListener('click', () => { elPanelEtika.hidden = false; });
+document.getElementById('btn-tutup-etika').addEventListener('click', () => { elPanelEtika.hidden = true; });
 
 // Mulai dalam keadaan terkunci (animasi berjalan) lalu putar.
 kunciPeta(true);
