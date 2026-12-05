@@ -37,7 +37,10 @@
     titik awal LAMA ternyata perkiraan saya (meleset 0,9–4,2 km) — kini
     DIPINDAH ke titik asli OpenStreetMap (node Basecamp/desa). Rute asli
     OSM dipakai untuk 4 jalur (Patak Banteng, Wates, Kalilembu,
-    Dwarawati); 5 jalur sisanya masih garis perkiraan (Bezier).
+    Dwarawati); 5 jalur sisanya (Igirmranak, Ngelak, Pranten, Kenjuran,
+    Dieng Kulon) TIDAK digambar garisnya — hanya titik basecampnya saja,
+    atas perintah Tuan ("Kalau tidak ada full jalur pendakiannya buat
+    titiknya saja").
     Catatan: Basecamp Dwarawati (OSM) jatuh 35 m dari garis batas
     Batang/Banjarnegara versi BPS — praktis di perbatasan; label tetap
     Banjarnegara (desa dan jalurnya Banjarnegara).
@@ -598,14 +601,15 @@ const lapisanJalur = []; // penanda + garis jalur (dihapus tiap pengulangan)
 
 // Gambar satu jalur: penanda + label di basecamp, garis rute digambar
 // (efek menggambar), lalu garis akhir putus-putus seperti jalur pendakian.
-// Bila ada rute asli OSM (RUTE_ASLI), garisnya mengikuti jalur beneran;
-// kalau tidak, garisnya kurva perkiraan (Bezier) dari basecamp ke puncak.
+// Aturan Tuan (5 Des 15.33 WIB): garis HANYA bila ada rute asli OSM
+// (RUTE_ASLI); bila tidak ada, cukup titiknya saja — tanpa garis
+// perkiraan, supaya yang tampil hanya yang beneran.
 function gambarJalur(j, warna) {
-  const titik = RUTE_ASLI[j.id] || jalurMelengkung(j.awal, PUNCAK);
-  const garis = L.polyline(titik, {
+  const rute = RUTE_ASLI[j.id];
+  const garis = rute ? L.polyline(rute, {
     color: warna, weight: 3, opacity: 0,
     className: 'garis-batas', interactive: false
-  }).addTo(peta);
+  }).addTo(peta) : null;
   const penanda = L.circleMarker(j.awal, {
     radius: 5, color: warna, weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false
   }).addTo(peta);
@@ -617,14 +621,16 @@ function gambarJalur(j, warna) {
     }),
     interactive: false, keyboard: false
   }).addTo(peta);
-  lapisanJalur.push(garis, penanda, label);
+  if (garis) lapisanJalur.push(garis);
+  lapisanJalur.push(penanda, label);
   return new Promise(selesai => {
-    garis.setStyle({ opacity: 1 });
-    const path = garis.getElement();
     const tampilLabel = () => {
       const el = label.getElement();
       if (el) el.querySelector('.label-jalur').classList.add('tampil');
     };
+    if (!garis) { tampilLabel(); return selesai(); } // titik saja
+    garis.setStyle({ opacity: 1 });
+    const path = garis.getElement();
     if (!path) { garis.setStyle({ dashArray: '6 6' }); tampilLabel(); return selesai(); }
     const panjang = path.getTotalLength();
     path.style.strokeDasharray = String(panjang);
