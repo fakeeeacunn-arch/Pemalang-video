@@ -18,8 +18,8 @@
     · Garis batas HITAM SEMUA (atas perintah Tuan) — kabupaten dibedakan
       lewat NAMA (label diperbesar) dan warna isiannya; legenda memakai
       kotak warna isian, bukan contoh garis
-    · Isian dibuat lebih tipis (opacity 0.08, redup 0.03) supaya warna
-      tiap kabupaten lebih mudah dibedakan
+    · Isian DITEBALKAN lagi atas perintah Tuan (opacity 0.14, redup 0.05)
+      supaya warna tiap kabupaten lebih kentara
     · Tiap ruas batas digambar SEKALI SAJA (dulu tiap poligon digambar
       penuh sehingga garis yang sama muncul dua kali dan saling
       menyilang, mis. Kendal-Temanggung di dekat puncak)
@@ -397,7 +397,7 @@ const JEDA_ANTAR = 350;     // ms antar kabupaten
 const daftarPemilik = []; // { nama, warna, fill, garis[], label, selesai }
 
 function redupkan(item) {
-  item.fill.setStyle({ fillOpacity: 0.03 });
+  item.fill.setStyle({ fillOpacity: 0.05 });
   item.garis.forEach(g => {
     g.setStyle({ opacity: 0.5 });
     const path = g.getElement();
@@ -405,7 +405,7 @@ function redupkan(item) {
   });
 }
 function terangkan(item) {
-  item.fill.setStyle({ fillOpacity: 0.08 });
+  item.fill.setStyle({ fillOpacity: 0.14 });
   item.garis.forEach(g => {
     g.setStyle({ opacity: 1 });
     const path = g.getElement();
