@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Puncak Prau — Satu Titik, Empat Kabupaten</title>
+<!--
+  ANIMASI PERBATASAN PUNCAK PRAU — satu berkas HTML + CSS + JavaScript
+  =====================================================================
+  TAHAP 1 — PETA DAN BATAS (selesai)
+    · Peta Leaflet (CDN cdnjs), basemap satelit Esri World Imagery
+    · Batas 4 kabupaten digambar bertahap lalu menyala halus
+    · Isian transparan, label kabupaten, legenda, penanda puncak berdenyut
+  TAHAP 2 — ADEGAN DAN KAMERA (flyTo yang halus) ......... BELUM
+  TAHAP 3 — NARASI DAN KONTROL ........................... BELUM
+  TAHAP 4 — FITUR TAMBAHAN ............................... BELUM
+  TAMBAHAN — pola garis per kabupaten, mode cadangan SVG,
+             panel kredit, tombol Rekam .................. BELUM
+
+  DATA BATAS — "Batas perkiraan, bukan data resmi"
+    Poligon turunan data resmi BPS via OCHA HDX (paket
+    @nusawilayah/geo-data 2025.2.0), disederhanakan lalu
+    disesuaikan supaya keempatnya bertemu di koordinat puncak
+    (-7.18694, 109.92278), sesuai versi 4 kabupaten dari situs
+    wisata resmi Jawa Tengah. Jumlah kabupaten di sekitar puncak
+    Prau berbeda antarsumber (3 atau 4).
+-->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  #peta { width: 100%; height: 100dvh; background: #0b1220; font-family: system-ui, -apple-system, sans-serif; }
+
+  /* ——— Judul kecil (Tahap 1) ——— */
+  .judul {
+    position: absolute; top: 10px; left: 10px; z-index: 1000;
+    background: rgba(8, 15, 30, 0.78); color: #fff;
+    border: 1px solid rgba(255,255,255,0.18); border-radius: 10px;
+    padding: 8px 12px; max-width: 68vw; backdrop-filter: blur(4px);
+  }
+  .judul h1 { margin: 0; font-size: 15px; line-height: 1.25; font-weight: 700; }
+  .judul p { margin: 2px 0 0; font-size: 11px; line-height: 1.35; color: #cbd5e1; }
+
+  /* ——— Legenda (Tahap 1) ——— */
+  .legenda {
+    background: rgba(8, 15, 30, 0.82); color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.18); border-radius: 10px;
+    padding: 9px 11px; font-size: 12px; line-height: 1.5;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.35); backdrop-filter: blur(4px);
+  }
+  .legenda h2 { margin: 0 0 5px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+  .legenda .baris { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .legenda .catatan { margin: 6px 0 0; font-size: 10.5px; color: #94a3b8; line-height: 1.4; max-width: 210px; }
+
+  /* ——— Label nama kabupaten (Tahap 1) ——— */
+  .label-kab {
+    background: rgba(8, 15, 30, 0.78); color: #fff;
+    border: 1px solid rgba(255,255,255,0.25); border-radius: 999px;
+    padding: 3px 9px 3px 7px; font: 600 12px/1.4 system-ui, sans-serif;
+    display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    opacity: 0; transition: opacity .8s ease; pointer-events: none;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.4);
+  }
+  .label-kab.tampil { opacity: 1; }
+  .label-kab .titik { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+  /* ——— Penanda puncak berdenyut (Tahap 1) ——— */
+  .denyut { position: relative; width: 34px; height: 34px; }
+  .denyut .cincin {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 3px solid #ffd23f; animation: denyut 1.8s ease-out infinite;
+  }
+  .denyut .cincin.tunda { animation-delay: .6s; }
+  .denyut .inti {
+    position: absolute; left: 50%; top: 50%; width: 12px; height: 12px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: #ffd23f; border: 2px solid #fff;
+    box-shadow: 0 0 10px rgba(255, 210, 63, 0.9);
+  }
+  @keyframes denyut {
+    0% { transform: scale(0.55); opacity: 1; }
+    100% { transform: scale(1.9); opacity: 0; }
+  }
+  .label-puncak {
+    background: rgba(8, 15, 30, 0.85); color: #ffd23f;
+    border: 1px solid rgba(255, 210, 63, 0.55); border-radius: 8px;
+    padding: 4px 9px; font: 700 12px/1.4 system-ui, sans-serif;
+    box-shadow: 0 1px 8px rgba(0,0,0,0.45); white-space: nowrap;
+  }
+  .label-puncak::before { display: none; }
+
+  /* ——— Layar kecil (HP portrait): judul mengecil, legenda pindah ke bawah ——— */
+  @media (max-width: 600px) {
+    .judul { max-width: 58vw; padding: 6px 10px; }
+    .judul h1 { font-size: 13px; }
+    .judul p { display: none; }
+    .leaflet-top.leaflet-right { top: auto; bottom: 30px; }
+    .leaflet-bottom.leaflet-left { bottom: 26px; } /* naik di atas bilah atribusi */
+    .legenda .catatan { max-width: 170px; }
+  }
+  .garis-batas { transition: stroke-dashoffset 1.4s ease, fill-opacity .9s ease; }
+  .garis-batas.menyala { animation: nyala 2.4s ease-in-out infinite; }
+  .garis-batas.menyala.wonosobo  { filter: drop-shadow(0 0 5px rgba(249,115,22,.9)); }
+  .garis-batas.menyala.batang    { filter: drop-shadow(0 0 5px rgba(59,130,246,.9)); }
+  .garis-batas.menyala.kendal    { filter: drop-shadow(0 0 5px rgba(34,197,94,.9)); }
+  .garis-batas.menyala.temanggung{ filter: drop-shadow(0 0 5px rgba(168,85,247,.9)); }
+  @keyframes nyala {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.72; }
+  }
+</style>
+</head>
+<body>
+<div id="peta"></div>
+
+<div class="judul">
+  <h1>Puncak Prau: Satu Titik, Empat Kabupaten</h1>
+  <p>Dataran Tinggi Dieng, Jawa Tengah &middot; 2.565 mdpl</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+'use strict';
+/* ============================================================
+   TAHAP 1 — PETA DAN BATAS
+   ============================================================ */
+
+// ——— Koordinat puncak (dari brief) ———
+const PUNCAK = [-7.18694, 109.92278];
+
+// ——— Data batas 4 kabupaten (perkiraan — lihat komentar di <head>) ———
+// ring: poligon [lat, lon] (format Leaflet). label: titik label [lat, lon].
+const BATAS = [{"nama":"Wonosobo","warna":"#f97316","pola":"solid","dash":"","label":[-7.23017,109.8987],"ring":[[-7.4619,109.7522],[-7.4688,109.7592],[-7.4788,109.7611],[-7.494,109.7576],[-7.5065,109.7685],[-7.5182,109.7673],[-7.5303,109.7412],[-7.5353,109.7379],[-7.5452,109.7386],[-7.5511,109.7422],[-7.5742,109.7412],[-7.5821,109.7523],[-7.5971,109.7576],[-7.6032,109.7645],[-7.6121,109.8009],[-7.6066,109.8085],[-7.5999,109.8108],[-7.5954,109.8212],[-7.5788,109.8271],[-7.5764,109.8352],[-7.5606,109.8433],[-7.5591,109.8552],[-7.5441,109.8608],[-7.5376,109.8691],[-7.529,109.8639],[-7.5266,109.875],[-7.5334,109.8789],[-7.5197,109.8985],[-7.5229,109.9093],[-7.5193,109.9202],[-7.5241,109.926],[-7.5235,109.9339],[-7.5326,109.939],[-7.5318,109.9487],[-7.5265,109.9516],[-7.5324,109.964],[-7.5306,109.9716],[-7.5336,109.9751],[-7.5622,109.968],[-7.577,109.9786],[-7.5767,109.9963],[-7.5875,109.9954],[-7.5905,109.9995],[-7.5855,110.0168],[-7.5656,110.0156],[-7.5523,110.0324],[-7.5425,110.0341],[-7.5293,110.0283],[-7.5348,110.0442],[-7.5026,110.0486],[-7.4919,110.0538],[-7.4818,110.0521],[-7.4583,110.0647],[-7.4509,110.0566],[-7.4343,110.0542],[-7.4341,110.0593],[-7.4096,110.0624],[-7.3857,110.0742],[-7.3803,110.0714],[-7.3687,110.0522],[-7.3142,109.9991],[-7.2814,109.9943],[-7.2708,109.9981],[-7.2609,109.9948],[-7.2326,109.9592],[-7.217,109.95],[-7.2167,109.9469],[-7.18694,109.92278],[-7.223,109.8997],[-7.2251,109.8752],[-7.2328,109.8617],[-7.2411,109.8548],[-7.2729,109.8415],[-7.2802,109.8432],[-7.2981,109.8299],[-7.299,109.8257],[-7.3156,109.8101],[-7.3246,109.805],[-7.3252,109.7982],[-7.3416,109.7876],[-7.3551,109.787],[-7.3627,109.7833],[-7.3639,109.7756],[-7.3859,109.7613],[-7.3929,109.7632],[-7.3931,109.7686],[-7.3989,109.7725],[-7.4104,109.7961],[-7.4155,109.817],[-7.4213,109.8226],[-7.4196,109.8275],[-7.4228,109.833],[-7.4477,109.8271],[-7.4507,109.7865],[-7.4475,109.771],[-7.4397,109.755],[-7.4455,109.7527],[-7.4491,109.7563]]},{"nama":"Batang","warna":"#3b82f6","pola":"dash","dash":"14 7","label":[-7.17588,109.87374],"ring":[[-7.1958,109.915],[-7.18694,109.92278],[-7.1801,109.9301],[-7.1575,109.9398],[-7.1417,109.9399],[-7.1102,109.9594],[-7.0954,109.9633],[-7.0827,109.9775],[-7.062,109.98],[-7.0495,109.9775],[-7.0483,109.9736],[-7.0349,109.9736],[-7.032,109.983],[-7.0246,109.9884],[-7.0272,109.9952],[-7.0193,110.0037],[-7.0171,110.0119],[-7.0059,110.0235],[-6.9994,110.0248],[-6.9895,110.0423],[-6.9798,110.0449],[-6.975,110.0505],[-6.9586,110.048],[-6.954,110.0533],[-6.9455,110.0472],[-6.937,110.0341],[-6.9293,110.0307],[-6.9246,110.0437],[-6.918,110.0411],[-6.9181,110.0336],[-6.9108,110.0283],[-6.9194,110.0082],[-6.9237,109.9876],[-6.9235,109.9687],[-6.9195,109.9627],[-6.9191,109.9486],[-6.9121,109.9273],[-6.9172,109.9111],[-6.915,109.8699],[-6.9058,109.8415],[-6.9033,109.8188],[-6.9002,109.8088],[-6.8922,109.7997],[-6.8845,109.7617],[-6.868,109.7142],[-6.8785,109.7068],[-6.8826,109.7112],[-6.8994,109.7033],[-6.9043,109.7053],[-6.9118,109.6956],[-6.9285,109.6951],[-6.9332,109.6881],[-6.9311,109.6812],[-6.9346,109.6751],[-6.9415,109.6812],[-6.9515,109.6839],[-6.955,109.6931],[-6.9635,109.6964],[-6.9681,109.7027],[-6.9865,109.7074],[-6.9866,109.7217],[-7.0028,109.7307],[-7.0037,109.7361],[-6.9954,109.7442],[-6.9996,109.7482],[-7.0117,109.7477],[-7.0306,109.759],[-7.0436,109.7516],[-7.0472,109.7554],[-7.065,109.756],[-7.0688,109.7586],[-7.0892,109.7529],[-7.0963,109.7467],[-7.0995,109.739],[-7.1116,109.7439],[-7.1167,109.772],[-7.125,109.7746],[-7.1391,109.7706],[-7.1531,109.7774],[-7.1662,109.7876],[-7.1811,109.8159],[-7.1794,109.8197],[-7.1899,109.8334],[-7.1863,109.842],[-7.1779,109.8477],[-7.1865,109.8645],[-7.187,109.8746],[-7.1803,109.8874],[-7.1962,109.9047]]},{"nama":"Kendal","warna":"#22c55e","pola":"dot","dash":"2 6","label":[-7.16085,109.96075],"ring":[[-7.18694,109.92278],[-7.2023,109.9341],[-7.1947,109.9564],[-7.18,109.9816],[-7.1495,110.0175],[-7.1469,110.0271],[-7.1242,110.0501],[-7.1197,110.0607],[-7.1209,110.0766],[-7.1073,110.0905],[-7.0952,110.11],[-7.1003,110.1731],[-7.0824,110.1772],[-7.0795,110.1827],[-7.0814,110.1934],[-7.0922,110.1907],[-7.0956,110.1935],[-7.1018,110.1879],[-7.1066,110.1924],[-7.1094,110.1761],[-7.1167,110.1612],[-7.1253,110.1598],[-7.1278,110.1536],[-7.1253,110.1448],[-7.1382,110.1411],[-7.1473,110.1523],[-7.1434,110.169],[-7.1517,110.1849],[-7.175,110.196],[-7.1772,110.2083],[-7.1857,110.2141],[-7.1841,110.2211],[-7.1875,110.2399],[-7.1841,110.2444],[-7.1887,110.2519],[-7.1985,110.2586],[-7.1965,110.2697],[-7.1991,110.2764],[-7.1904,110.2857],[-7.1952,110.2969],[-7.194,110.3407],[-7.1879,110.3424],[-7.1843,110.3382],[-7.1843,110.3312],[-7.1795,110.3236],[-7.172,110.329],[-7.1733,110.3388],[-7.1658,110.344],[-7.1593,110.3391],[-7.1579,110.332],[-7.1482,110.3394],[-7.1514,110.3488],[-7.1443,110.3526],[-7.1222,110.3525],[-7.1193,110.3486],[-7.1123,110.3489],[-7.1066,110.3561],[-7.097,110.3449],[-7.1041,110.3374],[-7.1014,110.3246],[-7.1058,110.3133],[-7.1014,110.3051],[-7.0645,110.3007],[-7.052,110.2927],[-7.0465,110.2691],[-7.0341,110.2738],[-7.0228,110.2709],[-7.0193,110.2749],[-7.0118,110.2762],[-7.0127,110.284],[-6.9989,110.2809],[-6.9828,110.2852],[-6.9821,110.2932],[-6.9713,110.2896],[-6.9684,110.2957],[-6.9591,110.2997],[-6.9555,110.2919],[-6.9502,110.2917],[-6.941,110.2992],[-6.937,110.3111],[-6.9344,110.3024],[-6.929,110.3082],[-6.9168,110.2815],[-6.9114,110.2587],[-6.9036,110.2463],[-6.8898,110.2407],[-6.8861,110.2309],[-6.8604,110.2188],[-6.8535,110.1905],[-6.8483,110.1796],[-6.8392,110.1729],[-6.8506,110.1711],[-6.8679,110.1538],[-6.881,110.1293],[-6.9027,110.0648],[-6.9062,110.0381],[-6.9108,110.0283],[-6.9181,110.0336],[-6.918,110.0411],[-6.9246,110.0437],[-6.9293,110.0307],[-6.937,110.0341],[-6.9455,110.0472],[-6.954,110.0533],[-6.9586,110.048],[-6.975,110.0505],[-6.9798,110.0449],[-6.9895,110.0423],[-6.9994,110.0248],[-7.0059,110.0235],[-7.0171,110.0119],[-7.0193,110.0037],[-7.0272,109.9952],[-7.0246,109.9884],[-7.032,109.983],[-7.0349,109.9736],[-7.0483,109.9736],[-7.0495,109.9775],[-7.062,109.98],[-7.0827,109.9775],[-7.0954,109.9633],[-7.1102,109.9594],[-7.1417,109.9399],[-7.1575,109.9398],[-7.1801,109.9301]]},{"nama":"Temanggung","warna":"#a855f7","pola":"dashdot","dash":"12 4 2 4","label":[-7.2063,109.9704],"ring":[[-7.18694,109.92278],[-7.2044,109.9332],[-7.217,109.95],[-7.2326,109.9592],[-7.2609,109.9948],[-7.2708,109.9981],[-7.2814,109.9943],[-7.3142,109.9991],[-7.3687,110.0522],[-7.3803,110.0714],[-7.3857,110.0742],[-7.3834,110.0786],[-7.3903,110.1207],[-7.3837,110.1483],[-7.3861,110.1599],[-7.3814,110.1717],[-7.3837,110.1813],[-7.3812,110.1983],[-7.387,110.2051],[-7.3855,110.2119],[-7.3919,110.2218],[-7.383,110.2259],[-7.3799,110.2342],[-7.3732,110.2361],[-7.3691,110.2495],[-7.3703,110.2546],[-7.3772,110.2571],[-7.3809,110.2629],[-7.3794,110.2704],[-7.375,110.2715],[-7.3615,110.2917],[-7.3534,110.3152],[-7.3412,110.3249],[-7.3363,110.3191],[-7.3304,110.3199],[-7.3273,110.3264],[-7.3202,110.328],[-7.309,110.3255],[-7.3122,110.3181],[-7.3048,110.3175],[-7.3015,110.3282],[-7.296,110.3272],[-7.2871,110.3214],[-7.2696,110.297],[-7.2537,110.2831],[-7.252,110.2711],[-7.2361,110.2738],[-7.2327,110.2669],[-7.2245,110.264],[-7.2185,110.2655],[-7.2159,110.2572],[-7.2039,110.2523],[-7.1985,110.2586],[-7.1887,110.2519],[-7.1841,110.2444],[-7.1875,110.2399],[-7.1841,110.2211],[-7.1857,110.2141],[-7.1772,110.2083],[-7.175,110.196],[-7.1517,110.1849],[-7.1434,110.169],[-7.1473,110.1523],[-7.1382,110.1411],[-7.1253,110.1448],[-7.1278,110.1536],[-7.1253,110.1598],[-7.1167,110.1612],[-7.1094,110.1761],[-7.1066,110.1924],[-7.1018,110.1879],[-7.0956,110.1935],[-7.0922,110.1907],[-7.0814,110.1934],[-7.0795,110.1827],[-7.0824,110.1772],[-7.1003,110.1731],[-7.0952,110.11],[-7.1073,110.0905],[-7.1209,110.0766],[-7.1197,110.0607],[-7.1242,110.0501],[-7.1469,110.0271],[-7.1495,110.0175],[-7.18,109.9816],[-7.1947,109.9564],[-7.1954,109.9486]]}];
+
+// ——— Peta: Leaflet + citra satelit Esri World Imagery ———
+// Kontrol zoom dipindah ke kiri bawah supaya tidak tertutup judul.
+// Zoom awal 11 di layar sempit (label keempat kabupaten ikut terlihat).
+const peta = L.map('peta', { zoomControl: false }).setView(
+  PUNCAK, window.innerWidth < 600 ? 11 : 12
+);
+L.control.zoom({ position: 'bottomleft' }).addTo(peta);
+
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxNativeZoom: 17,
+  maxZoom: 18,
+  attribution: 'Citra satelit &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+}).addTo(peta);
+
+// ——— Penanda puncak berdenyut + label ———
+const ikonPuncak = L.divIcon({
+  className: '',
+  html: '<div class="denyut"><span class="cincin"></span><span class="cincin tunda"></span><span class="inti"></span></div>',
+  iconSize: [34, 34],
+  iconAnchor: [17, 17]
+});
+L.marker(PUNCAK, { icon: ikonPuncak, interactive: false, keyboard: false })
+  .addTo(peta)
+  .bindTooltip('Titik temu 4 kabupaten', {
+    permanent: true, direction: 'top', offset: [0, -22], className: 'label-puncak'
+  });
+
+// ——— Legenda kecil (pojok kanan atas) ———
+const legenda = L.control({ position: 'topright' });
+legenda.onAdd = function () {
+  const el = L.DomUtil.create('div', 'legenda');
+  const baris = BATAS.map(k => {
+    // contoh garis memakai pola yang sama dengan garis di peta
+    const dash = k.dash ? `stroke-dasharray="${k.dash}"` : '';
+    return `<div class="baris">
+      <svg width="26" height="6" aria-hidden="true"><line x1="0" y1="3" x2="26" y2="3" stroke="${k.warna}" stroke-width="3" stroke-linecap="round" ${dash}/></svg>
+      ${k.nama}
+    </div>`;
+  }).join('');
+  el.innerHTML = `<h2>Batas kabupaten</h2>${baris}
+    <p class="catatan">Batas perkiraan, bukan data resmi.<br>Citra satelit: Esri World Imagery.</p>`;
+  return el;
+};
+legenda.addTo(peta);
+
+// ——— Gambar batas bertahap, satu per satu, lalu menyala ———
+// Urutan: Wonosobo → Batang → Kendal → Temanggung.
+const DURASI_GAMBAR = 1400; // ms per kabupaten
+const JEDA_ANTAR = 350;     // ms antar kabupaten
+
+function gambarBatas(k, mulaiMs) {
+  // Poligon: isian transparan tipis + garis warna sesuai kabupaten.
+  const poligon = L.polygon(k.ring, {
+    color: k.warna,
+    weight: 3,
+    lineCap: k.pola === 'dot' ? 'round' : 'butt',
+    fillColor: k.warna,
+    fillOpacity: 0,          // isian muncul setelah garis selesai digambar
+    className: 'garis-batas ' + k.nama.toLowerCase(),
+    interactive: false
+  }).addTo(peta);
+
+  // Label nama kabupaten (muncul bersama garisnya).
+  const label = L.marker(k.label, {
+    icon: L.divIcon({
+      className: '',
+      html: `<div class="label-kab"><span class="titik" style="background:${k.warna}"></span>${k.nama}</div>`,
+      iconSize: [0, 0]
+    }),
+    interactive: false, keyboard: false
+  }).addTo(peta);
+
+  setTimeout(() => {
+    const path = poligon.getElement();
+    if (!path) { nyalakan(); return; }
+    // Efek menggambar: garis utuh disembunyikan lewat dashoffset, lalu dibuka.
+    const panjang = path.getTotalLength();
+    path.style.strokeDasharray = String(panjang);
+    path.style.strokeDashoffset = String(panjang);
+    void path.getBoundingClientRect(); // paksa reflow supaya transisi jalan
+    path.style.strokeDashoffset = '0';
+    setTimeout(nyalakan, DURASI_GAMBAR);
+  }, mulaiMs);
+
+  function nyalakan() {
+    const path = poligon.getElement();
+    if (path) {
+      // Pola garis akhir (aksesibilitas: beda pola selain warna).
+      path.style.strokeDasharray = k.dash || 'none';
+      path.classList.add('menyala');
+    }
+    poligon.setStyle({ fillOpacity: 0.12 }); // isian tipis muncul
+    const elLabel = label.getElement();
+    if (elLabel) elLabel.querySelector('.label-kab').classList.add('tampil');
+  }
+}
+
+BATAS.forEach((k, i) => gambarBatas(k, i * (DURASI_GAMBAR + JEDA_ANTAR)));
+</script>
+</body>
+</html>
