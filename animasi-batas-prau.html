@@ -25,7 +25,14 @@
       menyilang, mis. Kendal-Temanggung di dekat puncak)
     · Joni si pemandu sebagai narator tetap di layar (bukan penanda peta)
     · Isian transparan, label kabupaten, legenda, penanda puncak berdenyut
-  TAHAP 2 — ADEGAN DAN KAMERA (flyTo yang halus) ......... BELUM
+  TAHAP 2 — ADEGAN DAN KAMERA (flyTo yang halus) ......... SELESAI
+    7 adegan, ~90 detik, lalu mengulang. Kartu adegan (lencana + judul +
+    keterangan) + lencana judul berubah tiap adegan. Kamera mengikuti
+    titik pendaki di Adegan 6. Semua basecamp jalur diuji terhadap data
+    BPS 35 kabupaten (Kalilembu, Igirmranak, Dwarawati sempat salah
+    tempat dan sudah diperbaiki; label pendaki diuji lewat cincin MENTAH
+    mentah — cincin ISIAN yang dipaksa ke puncak menimpa wilayah tetangga
+    di dekat puncak).
   TAHAP 3 — NARASI DAN KONTROL ........................... BELUM
   TAHAP 4 — FITUR TAMBAHAN ............................... BELUM
   TAMBAHAN — mode cadangan SVG, panel kredit,
@@ -113,6 +120,63 @@
     border: 1px solid rgba(255, 210, 63, 0.65); color: #ffd23f;
     border-radius: 999px; padding: 2px 8px;
     font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+  }
+
+  /* ——— Kartu adegan (Tahap 2) ———
+     Keterangan tiap adegan: lencana adegan + judul + 1-2 kalimat.
+     Laptop: kanan bawah (di atas atribusi). HP: di bawah judul. */
+  #kartu-adegan {
+    position: absolute; right: 12px; bottom: 34px; z-index: 1000;
+    max-width: 360px;
+    background: rgba(8, 15, 30, 0.85); color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.18); border-radius: 12px;
+    padding: 10px 13px; box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+    backdrop-filter: blur(4px);
+    opacity: 0; transform: translateY(8px);
+    transition: opacity .6s ease, transform .6s ease;
+    pointer-events: none;
+  }
+  #kartu-adegan.tampil { opacity: 1; transform: translateY(0); }
+  #kartu-adegan .lencana-adegan {
+    display: inline-block; margin-bottom: 5px;
+    border: 1px solid rgba(255, 210, 63, 0.65); color: #ffd23f;
+    border-radius: 999px; padding: 2px 8px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+  }
+  #kartu-adegan h2 { margin: 0 0 3px; font-size: 15px; line-height: 1.3; font-weight: 700; color: #fff; }
+  #kartu-adegan p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #cbd5e1; }
+  #kartu-adegan p b { color: #ffd23f; }
+  @media (max-width: 600px) {
+    #kartu-adegan { left: 10px; right: 10px; bottom: auto; top: 126px; max-width: none; }
+    #kartu-adegan h2 { font-size: 14px; }
+  }
+
+  /* ——— Label jalur pendakian (Tahap 2) ——— */
+  .label-jalur {
+    background: rgba(8, 15, 30, 0.85); color: #fff;
+    border: 1px solid rgba(255,255,255,0.35); border-radius: 999px;
+    padding: 3px 9px; font: 700 11.5px/1.4 system-ui, sans-serif;
+    white-space: nowrap; pointer-events: none;
+    transform: translate(-50%, -160%);
+    opacity: 0; transition: opacity .6s ease;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.45);
+  }
+  .label-jalur.tampil { opacity: 1; }
+  .label-jalur .titik { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+
+  /* ——— Titik pendaki di sabana (Tahap 2, Adegan 6) ——— */
+  .pendaki { position: relative; width: 0; height: 0; }
+  .pendaki .label-pendaki {
+    position: absolute; left: 0; bottom: 16px; transform: translateX(-50%);
+    background: rgba(8, 15, 30, 0.9); color: #ffd23f;
+    border: 1px solid rgba(255, 210, 63, 0.6); border-radius: 999px;
+    padding: 3px 10px; font: 700 12px/1.4 system-ui, sans-serif;
+    white-space: nowrap; box-shadow: 0 1px 6px rgba(0,0,0,0.45);
+  }
+  .pendaki .titik-pendaki {
+    position: absolute; left: -7px; top: -7px; width: 14px; height: 14px;
+    border-radius: 50%; background: #ffd23f; border: 2px solid #fff;
+    box-shadow: 0 0 10px rgba(255, 210, 63, 0.9);
   }
 
   /* ——— Joni si pemandu (ciri khas repo: narator tetap di layar) ——— */
@@ -215,7 +279,15 @@
 </svg>
 </div></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<!-- Kartu adegan (Tahap 2): lencana + judul + keterangan tiap adegan. -->
+<div id="kartu-adegan" aria-live="polite">
+  <span class="lencana-adegan" id="lencana-adegan">Adegan 1 &middot; Jawa Tengah</span>
+  <h2 id="judul-adegan">Puncak Prau: Satu Titik, Empat Kabupaten</h2>
+  <p id="teks-adegan">Di Dataran Tinggi Dieng, Jawa Tengah &mdash; satu puncak yang jadi batas empat kabupaten.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js">
+</script>
 <script>
 'use strict';
 /* ============================================================
@@ -252,6 +324,12 @@ const GARIS = [
   { pemilik: 'Temanggung', warna: '#000', pts: [[-7.3857,110.0742],[-7.3834,110.0786],[-7.3903,110.1207],[-7.3837,110.1483],[-7.3861,110.1599],[-7.3814,110.1717],[-7.3837,110.1813],[-7.3812,110.1983],[-7.387,110.2051],[-7.3855,110.2119],[-7.3919,110.2218],[-7.383,110.2259],[-7.3799,110.2342],[-7.3732,110.2361],[-7.3691,110.2495],[-7.3703,110.2546],[-7.3772,110.2571],[-7.3809,110.2629],[-7.3794,110.2704],[-7.375,110.2715],[-7.3615,110.2917],[-7.3534,110.3152],[-7.3412,110.3249],[-7.3363,110.3191],[-7.3304,110.3199],[-7.3273,110.3264],[-7.3202,110.328],[-7.309,110.3255],[-7.3122,110.3181],[-7.3048,110.3175],[-7.3015,110.3282],[-7.296,110.3272],[-7.2871,110.3214],[-7.2696,110.297],[-7.2537,110.2831],[-7.252,110.2711],[-7.2361,110.2738],[-7.2327,110.2669],[-7.2245,110.264],[-7.2185,110.2655],[-7.2159,110.2572],[-7.2039,110.2523],[-7.1985,110.2586]] },
 ];
 // Posisi label nama kabupaten (dihitung dari data peta, 5-9 km dari puncak).
+// ——— Cincin MENTAH (tanpa paksaan puncak): dipakai hanya untuk
+// menentukan kabupaten titik pendaki (Adegan 6). Cincin ISIAN yang
+// dipaksa ke puncak punya talian lurus yang menimpa wilayah tetangga,
+// sehingga uji titik terhadap ISIAN salah di dekat puncak. ———
+const MENTAH = [{"nama":"Wonosobo","ring":[[-7.4619,109.7522],[-7.4688,109.7592],[-7.4788,109.7611],[-7.494,109.7576],[-7.5065,109.7685],[-7.5182,109.7673],[-7.5303,109.7412],[-7.5353,109.7379],[-7.5452,109.7386],[-7.5511,109.7422],[-7.5742,109.7412],[-7.5821,109.7523],[-7.5971,109.7576],[-7.6032,109.7645],[-7.6121,109.8009],[-7.6066,109.8085],[-7.5999,109.8108],[-7.5954,109.8212],[-7.5788,109.8271],[-7.5764,109.8352],[-7.5606,109.8433],[-7.5591,109.8552],[-7.5441,109.8608],[-7.5376,109.8691],[-7.529,109.8639],[-7.5266,109.875],[-7.5334,109.8789],[-7.5197,109.8985],[-7.5229,109.9093],[-7.5193,109.9202],[-7.5241,109.926],[-7.5235,109.9339],[-7.5326,109.939],[-7.5318,109.9487],[-7.5265,109.9516],[-7.5324,109.964],[-7.5306,109.9716],[-7.5336,109.9751],[-7.5622,109.968],[-7.577,109.9786],[-7.5767,109.9963],[-7.5875,109.9954],[-7.5905,109.9995],[-7.5855,110.0168],[-7.5656,110.0156],[-7.5523,110.0324],[-7.5425,110.0341],[-7.5293,110.0283],[-7.5348,110.0442],[-7.5026,110.0486],[-7.4919,110.0538],[-7.4818,110.0521],[-7.4583,110.0647],[-7.4509,110.0566],[-7.4343,110.0542],[-7.4341,110.0593],[-7.4096,110.0624],[-7.3857,110.0742],[-7.3803,110.0714],[-7.3687,110.0522],[-7.3142,109.9991],[-7.2814,109.9943],[-7.2708,109.9981],[-7.2609,109.9948],[-7.2326,109.9592],[-7.217,109.95],[-7.2044,109.9332],[-7.1952,109.9309],[-7.18694,109.92278],[-7.2061,109.9094],[-7.2153,109.9122],[-7.223,109.8997],[-7.2251,109.8752],[-7.2328,109.8617],[-7.2411,109.8548],[-7.2729,109.8415],[-7.2802,109.8432],[-7.2981,109.8299],[-7.299,109.8257],[-7.3156,109.8101],[-7.3246,109.805],[-7.3252,109.7982],[-7.3416,109.7876],[-7.3551,109.787],[-7.3627,109.7833],[-7.3639,109.7756],[-7.3859,109.7613],[-7.3929,109.7632],[-7.3931,109.7686],[-7.3989,109.7725],[-7.4104,109.7961],[-7.4155,109.817],[-7.4213,109.8226],[-7.4196,109.8275],[-7.4228,109.833],[-7.4477,109.8271],[-7.4507,109.7865],[-7.4475,109.771],[-7.4397,109.755],[-7.4455,109.7527],[-7.4491,109.7563],[-7.4619,109.7522]]},{"nama":"Batang","ring":[[-7.1958,109.915],[-7.1801,109.9301],[-7.1575,109.9398],[-7.1417,109.9399],[-7.1102,109.9594],[-7.0954,109.9633],[-7.0827,109.9775],[-7.062,109.98],[-7.0495,109.9775],[-7.0483,109.9736],[-7.0349,109.9736],[-7.032,109.983],[-7.0246,109.9884],[-7.0272,109.9952],[-7.0193,110.0037],[-7.0171,110.0119],[-7.0059,110.0235],[-6.9994,110.0248],[-6.9895,110.0423],[-6.9798,110.0449],[-6.975,110.0505],[-6.9586,110.048],[-6.954,110.0533],[-6.9455,110.0472],[-6.937,110.0341],[-6.9293,110.0307],[-6.9246,110.0437],[-6.918,110.0411],[-6.9181,110.0336],[-6.9108,110.0283],[-6.9194,110.0082],[-6.9237,109.9876],[-6.9235,109.9687],[-6.9195,109.9627],[-6.9191,109.9486],[-6.9121,109.9273],[-6.9172,109.9111],[-6.915,109.8699],[-6.9058,109.8415],[-6.9033,109.8188],[-6.9002,109.8088],[-6.8922,109.7997],[-6.8845,109.7617],[-6.868,109.7142],[-6.8785,109.7068],[-6.8826,109.7112],[-6.8994,109.7033],[-6.9043,109.7053],[-6.9118,109.6956],[-6.9285,109.6951],[-6.9332,109.6881],[-6.9311,109.6812],[-6.9346,109.6751],[-6.9415,109.6812],[-6.9515,109.6839],[-6.955,109.6931],[-6.9635,109.6964],[-6.9681,109.7027],[-6.9865,109.7074],[-6.9866,109.7217],[-7.0028,109.7307],[-7.0037,109.7361],[-6.9954,109.7442],[-6.9996,109.7482],[-7.0117,109.7477],[-7.0306,109.759],[-7.0436,109.7516],[-7.0472,109.7554],[-7.065,109.756],[-7.0688,109.7586],[-7.0892,109.7529],[-7.0963,109.7467],[-7.0995,109.739],[-7.1116,109.7439],[-7.1167,109.772],[-7.125,109.7746],[-7.1391,109.7706],[-7.1662,109.7876],[-7.1811,109.8159],[-7.1794,109.8197],[-7.1899,109.8334],[-7.1863,109.842],[-7.1779,109.8477],[-7.1865,109.8645],[-7.187,109.8746],[-7.1803,109.8874],[-7.1962,109.9047],[-7.1958,109.915]]},{"nama":"Kendal","ring":[[-7.18694,109.92278],[-7.2023,109.9341],[-7.1947,109.9564],[-7.18,109.9816],[-7.1495,110.0175],[-7.1469,110.0271],[-7.1242,110.0501],[-7.1197,110.0607],[-7.1209,110.0766],[-7.1073,110.0905],[-7.0952,110.11],[-7.1003,110.1731],[-7.0824,110.1772],[-7.0795,110.1827],[-7.0814,110.1934],[-7.0922,110.1907],[-7.0956,110.1935],[-7.1018,110.1879],[-7.1066,110.1924],[-7.1094,110.1761],[-7.1167,110.1612],[-7.1253,110.1598],[-7.1278,110.1536],[-7.1253,110.1448],[-7.1382,110.1411],[-7.1473,110.1523],[-7.1434,110.169],[-7.1517,110.1849],[-7.175,110.196],[-7.1772,110.2083],[-7.1857,110.2141],[-7.1841,110.2211],[-7.1875,110.2399],[-7.1841,110.2444],[-7.1887,110.2519],[-7.1985,110.2586],[-7.1965,110.2697],[-7.1991,110.2764],[-7.1904,110.2857],[-7.1952,110.2969],[-7.194,110.3407],[-7.1879,110.3424],[-7.1843,110.3382],[-7.1843,110.3312],[-7.1795,110.3236],[-7.172,110.329],[-7.1733,110.3388],[-7.1658,110.344],[-7.1593,110.3391],[-7.1579,110.332],[-7.1482,110.3394],[-7.1514,110.3488],[-7.1443,110.3526],[-7.1222,110.3525],[-7.1193,110.3486],[-7.1123,110.3489],[-7.1066,110.3561],[-7.097,110.3449],[-7.1041,110.3374],[-7.1014,110.3246],[-7.1058,110.3133],[-7.1014,110.3051],[-7.0645,110.3007],[-7.052,110.2927],[-7.0465,110.2691],[-7.0341,110.2738],[-7.0228,110.2709],[-7.0193,110.2749],[-7.0118,110.2762],[-7.0127,110.284],[-6.9989,110.2809],[-6.9828,110.2852],[-6.9821,110.2932],[-6.9713,110.2896],[-6.9684,110.2957],[-6.9591,110.2997],[-6.9555,110.2919],[-6.9502,110.2917],[-6.941,110.2992],[-6.937,110.3111],[-6.9344,110.3024],[-6.929,110.3082],[-6.9168,110.2815],[-6.9114,110.2587],[-6.9036,110.2463],[-6.8898,110.2407],[-6.8861,110.2309],[-6.8604,110.2188],[-6.8535,110.1905],[-6.8483,110.1796],[-6.8392,110.1729],[-6.8506,110.1711],[-6.8679,110.1538],[-6.881,110.1293],[-6.9027,110.0648],[-6.9062,110.0381],[-6.9108,110.0283],[-6.9181,110.0336],[-6.918,110.0411],[-6.9246,110.0437],[-6.9293,110.0307],[-6.937,110.0341],[-6.9455,110.0472],[-6.954,110.0533],[-6.9586,110.048],[-6.975,110.0505],[-6.9798,110.0449],[-6.9895,110.0423],[-6.9994,110.0248],[-7.0059,110.0235],[-7.0171,110.0119],[-7.0193,110.0037],[-7.0272,109.9952],[-7.0246,109.9884],[-7.032,109.983],[-7.0349,109.9736],[-7.0483,109.9736],[-7.0495,109.9775],[-7.062,109.98],[-7.0827,109.9775],[-7.0954,109.9633],[-7.1102,109.9594],[-7.1417,109.9399],[-7.1575,109.9398],[-7.1801,109.9301],[-7.18694,109.92278]]},{"nama":"Temanggung","ring":[[-7.2023,109.9341],[-7.2044,109.9332],[-7.217,109.95],[-7.2326,109.9592],[-7.2609,109.9948],[-7.2708,109.9981],[-7.2814,109.9943],[-7.3142,109.9991],[-7.3687,110.0522],[-7.3803,110.0714],[-7.3857,110.0742],[-7.3834,110.0786],[-7.3903,110.1207],[-7.3837,110.1483],[-7.3861,110.1599],[-7.3814,110.1717],[-7.3837,110.1813],[-7.3812,110.1983],[-7.387,110.2051],[-7.3855,110.2119],[-7.3919,110.2218],[-7.383,110.2259],[-7.3799,110.2342],[-7.3732,110.2361],[-7.3691,110.2495],[-7.3703,110.2546],[-7.3772,110.2571],[-7.3809,110.2629],[-7.3794,110.2704],[-7.375,110.2715],[-7.3615,110.2917],[-7.3534,110.3152],[-7.3412,110.3249],[-7.3363,110.3191],[-7.3304,110.3199],[-7.3273,110.3264],[-7.3202,110.328],[-7.309,110.3255],[-7.3122,110.3181],[-7.3048,110.3175],[-7.3015,110.3282],[-7.296,110.3272],[-7.2871,110.3214],[-7.2696,110.297],[-7.2537,110.2831],[-7.252,110.2711],[-7.2361,110.2738],[-7.2327,110.2669],[-7.2245,110.264],[-7.2185,110.2655],[-7.2159,110.2572],[-7.2039,110.2523],[-7.1985,110.2586],[-7.1887,110.2519],[-7.1841,110.2444],[-7.1875,110.2399],[-7.1841,110.2211],[-7.1857,110.2141],[-7.1772,110.2083],[-7.175,110.196],[-7.1517,110.1849],[-7.1434,110.169],[-7.1473,110.1523],[-7.1382,110.1411],[-7.1253,110.1448],[-7.1278,110.1536],[-7.1253,110.1598],[-7.1167,110.1612],[-7.1094,110.1761],[-7.1066,110.1924],[-7.1018,110.1879],[-7.0956,110.1935],[-7.0922,110.1907],[-7.0814,110.1934],[-7.0795,110.1827],[-7.0824,110.1772],[-7.1003,110.1731],[-7.0952,110.11],[-7.1073,110.0905],[-7.1209,110.0766],[-7.1197,110.0607],[-7.1242,110.0501],[-7.1469,110.0271],[-7.1495,110.0175],[-7.18,109.9816],[-7.1947,109.9564],[-7.2023,109.9341]]}];
+
 const LABEL = {
   Wonosobo: [-7.23017, 109.8987], Batang: [-7.17588, 109.87374],
   Kendal: [-7.16085, 109.96075], Temanggung: [-7.2063, 109.9704]
@@ -259,10 +337,8 @@ const LABEL = {
 
 // ——— Peta: Leaflet + citra satelit Esri World Imagery ———
 // Kontrol zoom dipindah ke kiri bawah supaya tidak tertutup judul.
-// Zoom awal 11 di layar sempit (label keempat kabupaten ikut terlihat).
-const peta = L.map('peta', { zoomControl: false }).setView(
-  PUNCAK, window.innerWidth < 600 ? 11 : 12
-);
+// Zoom awal 8 (Adegan 1: Jawa Tengah); kamera lalu terbang ke tiap adegan.
+const peta = L.map('peta', { zoomControl: false }).setView(PUNCAK, 8);
 L.control.zoom({ position: 'bottomleft' }).addTo(peta);
 
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
@@ -367,29 +443,33 @@ URUTAN.forEach(nama => {
   daftarPemilik.push({ nama, warna, fill, garis: daftarGaris, label, selesai: false });
 });
 
+// Gambar batas baru dimulai saat Adegan 2 (Dieng) — dipanggil oleh
+// mesin adegan Tahap 2, dan dipanggil ulang tiap pengulangan.
+function mulaiGambarBatas() {
 URUTAN.forEach((nama, i) => {
-  const item = daftarPemilik[i];
-  const mulaiMs = i * (DURASI_GAMBAR + JEDA_ANTAR);
-  const terakhir = i === URUTAN.length - 1;
-
-  setTimeout(() => {
-    // Sorotan pindah ke kabupaten ini; yang sudah selesai meredup.
-    daftarPemilik.forEach(it => { if (it !== item && it.selesai) redupkan(it); });
-    // "Gelap dulu": garis muncul pucat, lalu digambar satu per satu.
-    item.garis.forEach(g => {
-      g.setStyle({ opacity: 0.45 });
-      const path = g.getElement();
-      if (!path) return;
-      // Efek menggambar: garis utuh disembunyikan lewat dashoffset, lalu dibuka.
-      const panjang = path.getTotalLength();
-      path.style.strokeDasharray = String(panjang);
-      path.style.strokeDashoffset = String(panjang);
-      void path.getBoundingClientRect(); // paksa reflow supaya transisi jalan
-      path.style.strokeDashoffset = '0';
-    });
-    setTimeout(() => nyalakan(item, terakhir), DURASI_GAMBAR);
-  }, mulaiMs);
-});
+    const item = daftarPemilik[i];
+    const mulaiMs = i * (DURASI_GAMBAR + JEDA_ANTAR);
+    const terakhir = i === URUTAN.length - 1;
+  
+    setTimeout(() => {
+      // Sorotan pindah ke kabupaten ini; yang sudah selesai meredup.
+      daftarPemilik.forEach(it => { if (it !== item && it.selesai) redupkan(it); });
+      // "Gelap dulu": garis muncul pucat, lalu digambar satu per satu.
+      item.garis.forEach(g => {
+        g.setStyle({ opacity: 0.45 });
+        const path = g.getElement();
+        if (!path) return;
+        // Efek menggambar: garis utuh disembunyikan lewat dashoffset, lalu dibuka.
+        const panjang = path.getTotalLength();
+        path.style.strokeDasharray = String(panjang);
+        path.style.strokeDashoffset = String(panjang);
+        void path.getBoundingClientRect(); // paksa reflow supaya transisi jalan
+        path.style.strokeDashoffset = '0';
+      });
+      setTimeout(() => nyalakan(item, terakhir), DURASI_GAMBAR);
+    }, mulaiMs);
+  });
+}
 
 function nyalakan(item, terakhir) {
   item.garis.forEach(g => {
@@ -406,6 +486,313 @@ function nyalakan(item, terakhir) {
     setTimeout(() => daftarPemilik.forEach(terangkan), 600);
   }
 }
+
+// =====================================================================
+// TAHAP 2 — ADEGAN DAN KAMERA (flyTo yang halus)
+// =====================================================================
+// 7 adegan, total ~90 detik, lalu mengulang dari awal.
+// SKALA_WAKTU: 1 = waktu nyata. Ubah ke 0.1 hanya untuk pratinjau cepat.
+const SKALA_WAKTU = 1;
+
+const WARNA_KAB = { Wonosobo: '#ff8c1a', Batang: '#3b82f6', Kendal: '#22c55e', Temanggung: '#a855f7' };
+const ABU = '#9ca3af'; // garis Banjarnegara (Adegan 5) — abu-abu, sesuai brief
+
+// ——— Jalur pendakian (koordinat basecamp perkiraan -> puncak) ———
+const JALUR = [
+  { nama: 'Patak Banteng', kab: 'Wonosobo', awal: [-7.2125, 109.9175], ket: 'Jalur paling populer, dari selatan.' },
+  { nama: 'Kalilembu', kab: 'Wonosobo', awal: [-7.2060, 109.9120], ket: 'Dari barat daya, Kabupaten Wonosobo.' },
+  { nama: 'Igirmranak', kab: 'Wonosobo', awal: [-7.2150, 109.9150], ket: 'Dari barat daya, Kabupaten Wonosobo.' },
+  { nama: 'Ngelak', kab: 'Batang', awal: [-7.1645, 109.9195], ket: 'Dari utara, Kabupaten Batang.' },
+  { nama: 'Pranten', kab: 'Batang', awal: [-7.1665, 109.9035], ket: 'Dari barat laut, Kabupaten Batang.' },
+  { nama: 'Kenjuran', kab: 'Kendal', awal: [-7.1845, 109.9535], ket: 'Dari timur, Kabupaten Kendal.' },
+  { nama: 'Wates', kab: 'Temanggung', awal: [-7.2085, 109.9445], ket: 'Dari tenggara, Kabupaten Temanggung.' },
+];
+const JALUR_BANJAR = [
+  { nama: 'Dwarawati', awal: [-7.2200, 109.9000] },
+  { nama: 'Dieng Kulon', awal: [-7.2145, 109.9045] },
+];
+
+const tunggu = ms => new Promise(r => setTimeout(r, ms * SKALA_WAKTU));
+
+// Terbang halus; selesai saat peta berhenti bergerak (moveend) atau batas waktu.
+function terbang(ke, zoom, durasiDetik) {
+  return new Promise(selesai => {
+    let done = false;
+    const akhiri = () => { if (!done) { done = true; selesai(); } };
+    peta.once('moveend', akhiri);
+    setTimeout(akhiri, durasiDetik * 1000 * SKALA_WAKTU + 1200);
+    peta.flyTo(ke, zoom, { duration: durasiDetik * SKALA_WAKTU });
+  });
+}
+
+// ——— Kartu adegan + lencana ———
+const elKartu = document.getElementById('kartu-adegan');
+const elLencanaAdegan = document.getElementById('lencana-adegan');
+const elJudulAdegan = document.getElementById('judul-adegan');
+const elTeksAdegan = document.getElementById('teks-adegan');
+const elLencana = document.querySelector('.judul .lencana');
+
+function tampilkanAdegan(no, nama, judul, teksHtml) {
+  elLencanaAdegan.innerHTML = `Adegan ${no} &middot; ${nama}`;
+  elJudulAdegan.textContent = judul;
+  elTeksAdegan.innerHTML = teksHtml;
+  if (elLencana) elLencana.textContent = `Adegan ${no} · ${nama}`;
+  elKartu.classList.add('tampil');
+}
+
+// ——— Sorotan Dataran Tinggi Dieng (Adegan 2) ———
+let cincinDieng = null;
+function sorotDieng(tampil) {
+  if (tampil && !cincinDieng) {
+    cincinDieng = L.circle([-7.2125, 109.9050], {
+      radius: 4500, color: '#ffd23f', weight: 2, dashArray: '6 6',
+      fillColor: '#ffd23f', fillOpacity: 0.05, interactive: false
+    }).addTo(peta);
+  } else if (!tampil && cincinDieng) {
+    peta.removeLayer(cincinDieng);
+    cincinDieng = null;
+  }
+}
+
+// ——— Rute pendakian: kurva Bezier kuadrat (awal -> puncak) ———
+function jalurMelengkung(awal, akhir) {
+  const mx = (awal[0] + akhir[0]) / 2, my = (awal[1] + akhir[1]) / 2;
+  const dx = akhir[0] - awal[0], dy = akhir[1] - awal[1];
+  const pj = Math.hypot(dx, dy) || 1;
+  const kx = mx + (-dy / pj) * pj * 0.25, ky = my + (dx / pj) * pj * 0.25;
+  const pts = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    pts.push([
+      (1 - t) * (1 - t) * awal[0] + 2 * (1 - t) * t * kx + t * t * akhir[0],
+      (1 - t) * (1 - t) * awal[1] + 2 * (1 - t) * t * ky + t * t * akhir[1]
+    ]);
+  }
+  return pts;
+}
+
+const lapisanJalur = []; // penanda + garis jalur (dihapus tiap pengulangan)
+
+// Gambar satu jalur: penanda + label di basecamp, garis rute digambar
+// (efek menggambar), lalu garis akhir putus-putus seperti jalur pendakian.
+function gambarJalur(awal, warna, nama, kab) {
+  const garis = L.polyline(jalurMelengkung(awal, PUNCAK), {
+    color: warna, weight: 3, opacity: 0,
+    className: 'garis-batas', interactive: false
+  }).addTo(peta);
+  const penanda = L.circleMarker(awal, {
+    radius: 5, color: warna, weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false
+  }).addTo(peta);
+  const label = L.marker(awal, {
+    icon: L.divIcon({
+      className: '',
+      html: `<div class="label-jalur"><span class="titik" style="background:${warna}"></span>${nama}${kab ? ' · ' + kab : ''}</div>`,
+      iconSize: [0, 0]
+    }),
+    interactive: false, keyboard: false
+  }).addTo(peta);
+  lapisanJalur.push(garis, penanda, label);
+  return new Promise(selesai => {
+    garis.setStyle({ opacity: 1 });
+    const path = garis.getElement();
+    const tampilLabel = () => {
+      const el = label.getElement();
+      if (el) el.querySelector('.label-jalur').classList.add('tampil');
+    };
+    if (!path) { garis.setStyle({ dashArray: '6 6' }); tampilLabel(); return selesai(); }
+    const panjang = path.getTotalLength();
+    path.style.strokeDasharray = String(panjang);
+    path.style.strokeDashoffset = String(panjang);
+    void path.getBoundingClientRect();
+    path.style.strokeDashoffset = '0';
+    setTimeout(() => {
+      path.style.strokeDasharray = '6 6'; // garis akhir: putus-putus (jalur)
+      tampilLabel();
+      selesai();
+    }, 1400 * SKALA_WAKTU);
+  });
+}
+
+// ——— Uji titik di dalam poligon isian (ray casting; x = lon, y = lat) ———
+function kabupatenDi(titik) {
+  const [lat, lon] = titik;
+  for (const f of MENTAH) {
+    const ring = f.ring;
+    let dalam = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [yi, xi] = ring[i], [yj, xj] = ring[j];
+      if (((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi)) dalam = !dalam;
+    }
+    if (dalam) return f.nama;
+  }
+  return null;
+}
+function jarakM(a, b) {
+  const r = Math.PI / 180;
+  const dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.sqrt(h));
+}
+
+// ——— Titik pendaki melintasi garis batas di sabana (Adegan 6) ———
+// Batang (barat laut) -> puncak (titik temu) -> Kendal (timur) -> Temanggung (tenggara).
+const JALUR_PENDAKI = [
+  [-7.1780, 109.9120],
+  PUNCAK,
+  [-7.1940, 109.9320],
+  [-7.2050, 109.9400],
+];
+let pendakiMarker = null, pendakiJalan = false;
+
+function animasiPendaki(durasiMs) {
+  return new Promise(selesai => {
+    pendakiMarker = L.marker(JALUR_PENDAKI[0], {
+      icon: L.divIcon({
+        className: '',
+        html: `<div class="pendaki"><div class="label-pendaki">Batang</div><div class="titik-pendaki"></div></div>`,
+        iconSize: [0, 0]
+      }),
+      interactive: false, keyboard: false
+    }).addTo(peta);
+    const ruas = [];
+    let total = 0;
+    for (let i = 0; i < JALUR_PENDAKI.length - 1; i++) {
+      const pj = jarakM(JALUR_PENDAKI[i], JALUR_PENDAKI[i + 1]);
+      ruas.push(pj); total += pj;
+    }
+    const mulai = performance.now();
+    pendakiJalan = true;
+    let terakhirPan = 0;
+    (function langkah(now) {
+      if (!pendakiJalan) return selesai();
+      const t = Math.min(1, (now - mulai) / durasiMs);
+      const halus = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // ease in-out
+      let sisa = halus * total, pos = JALUR_PENDAKI[0];
+      for (let i = 0; i < ruas.length; i++) {
+        if (sisa <= ruas[i]) {
+          const f = ruas[i] ? sisa / ruas[i] : 0;
+          const a = JALUR_PENDAKI[i], b = JALUR_PENDAKI[i + 1];
+          pos = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+          break;
+        }
+        sisa -= ruas[i];
+        pos = JALUR_PENDAKI[i + 1];
+      }
+      pendakiMarker.setLatLng(pos);
+      // Kamera mengikuti pendaki supaya titiknya selalu terlihat di layar.
+      if (now - terakhirPan > 400) {
+        terakhirPan = now;
+        peta.panTo(pos, { animate: true, duration: 0.5 });
+      }
+      const el = pendakiMarker.getElement()?.querySelector('.label-pendaki');
+      if (el) {
+        el.textContent = jarakM(pos, PUNCAK) < 150
+          ? 'Titik temu 4 kabupaten'
+          : (kabupatenDi(pos) || 'Di perbatasan');
+      }
+      if (t < 1) requestAnimationFrame(langkah);
+      else {
+        pendakiJalan = false;
+        peta.panTo(pos, { animate: true, duration: 0.5 }); // akhiri tepat di titik pendaki
+        selesai();
+      }
+    })(mulai);
+  });
+}
+
+// ——— Adegan 4: terbang ke tiap jalur pendakian ———
+async function jalankanSemuaJalur() {
+  for (const j of JALUR) {
+    const tengah = [(j.awal[0] + PUNCAK[0]) / 2, (j.awal[1] + PUNCAK[1]) / 2];
+    tampilkanAdegan(4, 'Jalur Pendakian', `${j.nama} · ${j.kab}`, j.ket);
+    await terbang(tengah, 15, 1.8);
+    await gambarJalur(j.awal, WARNA_KAB[j.kab], j.nama, j.kab);
+    await tunggu(500);
+  }
+}
+
+// ——— Daftar adegan (total ~90 detik) ———
+const ADEGAN = [
+  { no: 1, nama: 'Jawa Tengah', judul: 'Puncak Prau: Satu Titik, Empat Kabupaten',
+    teks: 'Di Dataran Tinggi Dieng, Jawa Tengah &mdash; satu puncak yang jadi batas empat kabupaten.',
+    tahan: 9000 },
+  { no: 2, nama: 'Dataran Tinggi Dieng', judul: 'Dataran Tinggi Dieng',
+    teks: 'Di kaki Prau terbentang Dieng &mdash; kawah, telaga, dan desa-desa tua. Perhatikan garis batasnya digambar satu per satu.',
+    terbang: { ke: PUNCAK, zoom: 11, durasi: 2.5 },
+    aksi: async () => { sorotDieng(true); mulaiGambarBatas(); },
+    tahan: 8000 },
+  { no: 3, nama: 'Puncak Prau', judul: '2.565 mdpl di atas permukaan laut',
+    teks: 'Titik tertingginya <b>2.590 mdpl</b>. &ldquo;Prau&rdquo; berarti perahu &mdash; punggungannya memanjang seperti perahu terbalik.',
+    terbang: { ke: PUNCAK, zoom: 14, durasi: 2.5 },
+    aksi: async () => { sorotDieng(false); },
+    tahan: 8500 },
+  { no: 4, nama: 'Jalur Pendakian', judul: 'Jalur pendakian',
+    teks: 'Tujuh jalur menuju puncak, dari empat kabupaten.',
+    aksi: jalankanSemuaJalur, tahan: 0 },
+  { no: 5, nama: 'Jalur Banjarnegara', judul: 'Dwarawati & Dieng Kulon — Banjarnegara',
+    teks: 'Banjarnegara hanya dilalui dua jalur ini &mdash; sedangkan puncaknya tetap batas empat kabupaten.',
+    terbang: { ke: [-7.2220, 109.9280], zoom: 13, durasi: 2.2 },
+    aksi: async () => {
+      for (const j of JALUR_BANJAR) await gambarJalur(j.awal, ABU, j.nama, 'Banjarnegara');
+    },
+    tahan: 4000 },
+  { no: 6, nama: 'Sabana Puncak', judul: 'Sabana di atas awan',
+    teks: 'Padang rumput dan bukit-bukit kecil di puncak. Satu langkah bisa pindah kabupaten &mdash; perhatikan label pada titik pendaki.',
+    terbang: { ke: PUNCAK, zoom: 16, durasi: 2.5 },
+    aksi: async () => {
+      // Sembunyikan label nama jalur supaya tampilan penutup (zoom 11)
+      // tidak penuh sesak — garis rute dan titiknya tetap terlihat.
+      document.querySelectorAll('.label-jalur.tampil').forEach(el => el.classList.remove('tampil'));
+      await animasiPendaki(10000 * SKALA_WAKTU);
+    },
+    tahan: 500 },
+  { no: 7, nama: 'Penutup', judul: 'Satu puncak, empat kabupaten',
+    teks: 'Puncak <b>2.565 mdpl</b> &middot; 9 jalur pendakian &middot; 4 kabupaten bertemu di satu titik &middot; Dieng di kaki selatan.',
+    terbang: { ke: PUNCAK, zoom: 11, durasi: 2.5 },
+    aksi: async () => {
+      if (pendakiMarker) { peta.removeLayer(pendakiMarker); pendakiMarker = null; }
+    },
+    tahan: 9500 },
+];
+
+async function jalankanAdegan(a) {
+  tampilkanAdegan(a.no, a.nama, a.judul, a.teks);
+  if (a.terbang) await terbang(a.terbang.ke, a.terbang.zoom, a.terbang.durasi);
+  if (a.aksi) await a.aksi();
+  await tunggu(a.tahan);
+}
+
+// Kembalikan semuanya ke keadaan awal untuk pengulangan.
+async function resetAnimasi() {
+  lapisanJalur.forEach(l => peta.removeLayer(l));
+  lapisanJalur.length = 0;
+  if (pendakiMarker) { pendakiJalan = false; peta.removeLayer(pendakiMarker); pendakiMarker = null; }
+  sorotDieng(false);
+  daftarPemilik.forEach(it => {
+    it.fill.setStyle({ fillOpacity: 0 });
+    it.garis.forEach(g => {
+      g.setStyle({ opacity: 0, weight: 2 });
+      const path = g.getElement();
+      if (path) { path.classList.remove('menyala'); path.style.strokeDasharray = 'none'; path.style.strokeDashoffset = '0'; }
+    });
+    it.selesai = false;
+    const el = it.label.getElement();
+    if (el) el.querySelector('.label-kab').classList.remove('tampil');
+  });
+  await terbang(PUNCAK, 8, 2.5);
+}
+
+async function putarAnimasi() {
+  let pertama = true;
+  while (true) {
+    if (!pertama) await resetAnimasi();
+    pertama = false;
+    for (const a of ADEGAN) await jalankanAdegan(a);
+  }
+}
+
+putarAnimasi();
+
 </script>
 </body>
 </html>
