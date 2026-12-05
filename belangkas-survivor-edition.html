@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BELANGKAS: Survivor Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050510; --panel:#0d0d24; --cyan:#00f0ff; --green:#39ff14;
+    --gold:#ffd319; --red:#ff3131; --magenta:#ff2e88; --text:#e8f6ff;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#000;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center}
+  /* Panggung 9:16 — di desktop tampil di tengah dengan bingkai HP */
+  #stage{position:relative;height:100vh;aspect-ratio:9/16;max-width:100vw}
+  @media (min-aspect-ratio:9/16){
+    #stage{height:min(100vh,177.7vw);border:10px solid #1a1a2e;border-radius:44px;
+      box-shadow:0 0 0 2px #333,0 0 60px rgba(0,240,255,.25);overflow:hidden}
+    #stage::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);
+      width:34%;height:26px;background:#1a1a2e;border-radius:0 0 16px 16px;z-index:5}
+  }
+  canvas{width:100%;height:100%;display:block;background:var(--bg);image-rendering:pixelated}
+  body.playing #stage{cursor:none}
+  #hint{position:fixed;bottom:8px;left:0;right:0;text-align:center;color:#555;
+    font-size:11px;font-family:monospace;z-index:10;pointer-events:none}
+  @media (max-aspect-ratio:9/16){#hint{display:none}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game"></canvas></div>
+<div id="hint">MULAI = klik tombol &middot; R = restart &middot; M = musik &middot; ?speed=1.5 &middot; ?debug=1</div>
+<script>
+"use strict";
+/* ================================================================
+   BELANGKAS: Survivor Edition — animasi canvas 1080x1920, 60 detik
+   Satu file, tanpa library. Logika gambar 1080x1920, di-scale CSS.
+   Cara pakai: buka file ini, mulai rekam layar, ketuk MULAI.
+   R = restart, M = musik chiptune (mati by default),
+   ?speed=1.5 = kecepatan, ?debug=1 = garis zona aman,
+   ?auto=1 = langsung jalan, ?t=12 = mulai dari detik 12.
+   ----------------------------------------------------------------
+   STORYBOARD PER DETIK (TOTAL_DURATION = 60):
+   0-3   HOOK: "Dinosaurus: UNINSTALLED. Belangkas: masih online."
+   3-8   LOADING: "Memuat 445.000.000 tahun..." + judul + terminal
+         (Last update: Ordovisium. Patch notes: kosong.
+          Bukan kepiting — kerabat laba-laba & kalajengking.)
+   8-11  ORDOVISIUM: belangkas muncul, trilobit muncul.
+   11-14 DEVON: trilobit + ikan.
+   14-17 PERM: BOSS "The Great Dying", HP Kehidupan 100->10,
+         trilobit berkedip lalu UNINSTALLED. Belangkas tetap online.
+   17-20 TRIAS: ammonit. Kehidupan pulih.
+   20-23 JURA: ammonit + dinosaurus.
+   23-26 KAPUR: BOSS "Asteroid", HP Kehidupan 100->25,
+         ammonit + dinosaurus UNINSTALLED.
+   26-30 KINI: pantai hari ini. "445 juta tahun. Build sama."
+   30-38 ACHIEVEMENT x6 (1,3 dtk tiap popup): darah biru, cangkang
+         keras, tahan oksigen rendah, kuat puasa, generalis habitat,
+         telur massal.
+   38-44 META SHIFT: spesies lain berebut meta baru (versi naik
+         terus), belangkas v1.0 — TIDAK UPDATE, build lama.
+   44-54 FINAL BOSS "Manusia": DITANGKAP, PANTAI BERTELUR HILANG,
+         DARAH DIAMBIL. HP belangkas turun pertama kali: 100->25.
+   54-60 OUTRO: terminal "Developer note: belum ada patch untuk ini.
+         Tolong bantu jaga pantainya." Lalu loop ke awal.
+   ================================================================ */
+
+// ---------- KONFIG ----------
+const TOTAL_DURATION = 60;              // detik
+const W = 1080, H = 1920;               // logika gambar
+const CX = 500;                         // pusat teks (zona aman: x 48-900)
+const SAFE = { top: 192, bottom: 1498, right: 918, left: 48 };
+const params = new URLSearchParams(location.search);
+const SPEED = Math.min(4, Math.max(0.25, parseFloat(params.get("speed")) || 1));
+const DEBUG = params.get("debug") === "1";
+const AUTO = params.get("auto") === "1";
+const START_T = parseFloat(params.get("t")) || 0;
+
+const COL = {
+  bg: "#050510", panel: "#0d0d24", cyan: "#00f0ff", green: "#39ff14",
+  gold: "#ffd319", red: "#ff3131", magenta: "#ff2e88", text: "#e8f6ff",
+  dim: "#8fa8c8", olive: "#8a9a3b", oliveD: "#4a5a22"
+};
+
+// ---------- CANVAS ----------
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const DPR = Math.min(window.devicePixelRatio || 1, 2); // batasi DPR maks 2
+canvas.width = W * DPR;
+canvas.height = H * DPR;
+ctx.scale(DPR, DPR);
+ctx.imageSmoothingEnabled = false;
+
+// Font pixel: kalau belum termuat, fallback monospace (tetap jalan).
+if (document.fonts && document.fonts.load) {
+  document.fonts.load('40px "Press Start 2P"').catch(function(){});
+  document.fonts.load('20px "Press Start 2P"').catch(function(){});
+}
+
+// ---------- UTIL ----------
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+function lerp(a, b, t){ return a + (b - a) * t; }
+function easeOut(t){ return 1 - Math.pow(1 - t, 3); }
+function easeOutBack(t){
+  const c = 1.70158, u = t - 1;
+  return 1 + (c + 1) * u * u * u + c * u * u;
+}
+function hash(n){ const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// ---------- TEKS ----------
+function font(size){ return size + 'px "Press Start 2P", monospace'; }
+function txt(str, x, y, size, color, align, glow){
+  ctx.font = font(size);
+  ctx.textAlign = align || "center";
+  ctx.textBaseline = "middle";
+  if (glow){ ctx.shadowColor = glow; ctx.shadowBlur = 18; }
+  ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+  ctx.shadowBlur = 0;
+}
+function wrap(str, size, maxW){
+  ctx.font = font(size);
+  const words = String(str).split(" ");
+  const lines = [];
+  let cur = "";
+  for (const w of words){
+    const test = cur ? cur + " " + w : w;
+    if (ctx.measureText(test).width > maxW && cur){ lines.push(cur); cur = w; }
+    else cur = test;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+// Paragraf rata tengah, dibungkus otomatis. Kembalikan jumlah baris.
+function para(str, x, y, size, color, maxW, lh, glow){
+  const lines = wrap(str, size, maxW);
+  lines.forEach(function(ln, i){ txt(ln, x, y + i * lh, size, color, "center", glow); });
+  return lines.length;
+}
+// Satu kata muncul dengan pop scale (kinetic typography).
+function popWord(word, x, y, size, color, appearT, lt, glow){
+  const p = clamp((lt - appearT) / 0.35, 0, 1);
+  if (p <= 0) return;
+  const s = easeOutBack(p);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.globalAlpha = p;
+  txt(word, 0, 0, size, color, "center", glow);
+  ctx.restore();
+}
+// Teks glitch: bayangan merah/cyan bergeser acak.
+function glitchTxt(str, x, y, size, color, lt){
+  if (Math.floor(lt * 12) % 3 === 0){
+    txt(str, x - 5, y, size, COL.red, "center");
+    txt(str, x + 5, y, size, COL.cyan, "center");
+  }
+  txt(str, x, y, size, color, "center", color);
+}
+
+// ---------- SPRITE BELANGKAS (digambar SEKALI, dipakai identik) ----------
+// Bitmap offscreen 96x64: cangkang setengah lingkaran, badan segi enam,
+// ekor telson. Semua adegan memakai bitmap ini — sprite tidak pernah berubah.
+const sprite = document.createElement("canvas");
+sprite.width = 96; sprite.height = 64;
+(function drawSprite(){
+  const c = sprite.getContext("2d");
+  c.imageSmoothingEnabled = false;
+  // telson (ekor panjang ke bawah)
+  c.fillStyle = "#4a5a22";
+  c.beginPath(); c.moveTo(44, 50); c.lineTo(52, 50); c.lineTo(48, 63); c.closePath(); c.fill();
+  // opisthosoma — badan segi enam
+  c.fillStyle = "#6b7a33";
+  c.beginPath();
+  c.moveTo(34, 34); c.lineTo(62, 34); c.lineTo(68, 42);
+  c.lineTo(62, 50); c.lineTo(34, 50); c.lineTo(28, 42);
+  c.closePath(); c.fill();
+  // garis segmen badan
+  c.fillStyle = "#4a5a22";
+  c.fillRect(32, 39, 32, 2); c.fillRect(32, 44, 32, 2);
+  // duri samping badan
+  c.fillStyle = "#4a5a22";
+  [[28, 36], [28, 44], [68, 36], [68, 44]].forEach(function(p){
+    c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[0] - 4, p[1] + 3); c.lineTo(p[0], p[1] + 6);
+    c.closePath(); c.fill();
+  });
+  // prosoma — cangkang setengah lingkaran (rim gelap + isi terang)
+  c.fillStyle = "#3d4a1e";
+  c.beginPath(); c.arc(48, 34, 31, Math.PI, 0); c.closePath(); c.fill();
+  c.fillStyle = "#8a9a3b";
+  c.beginPath(); c.arc(48, 34, 28, Math.PI, 0); c.closePath(); c.fill();
+  // highlight cangkang
+  c.fillStyle = "#a8b85a";
+  c.beginPath(); c.arc(40, 20, 10, Math.PI, 0); c.closePath(); c.fill();
+  // mata
+  c.fillStyle = "#101018";
+  c.fillRect(34, 18, 4, 4); c.fillRect(58, 18, 4, 4);
+  // kaki (bayangan di bawah cangkang)
+  c.fillStyle = "#4a5a22";
+  c.fillRect(24, 34, 6, 4); c.fillRect(66, 34, 6, 4);
+})();
+function drawCrab(x, y, scale){
+  const w = 96 * scale, h = 64 * scale;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sprite, x - w / 2, y - h / 2, w, h);
+}
+
+// ---------- LATAR & DEKOR ----------
+function bg(top, bottom){
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, top); g.addColorStop(1, bottom);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+// Gelembung naik, posisi deterministik dari waktu (aman untuk loop).
+function bubbles(t, n, color){
+  for (let i = 0; i < n; i++){
+    const x = hash(i * 3.7) * W;
+    const sp = 20 + hash(i * 7.1) * 30;
+    const y = H - ((t * sp + hash(i * 13.3) * H) % (H + 40)) + 20;
+    const r = 3 + hash(i * 5.3) * 7;
+    ctx.globalAlpha = 0.22;
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- KOMPONEN UI GAME ----------
+function banner(name, sub, lt){
+  const p = easeOut(clamp(lt / 0.4, 0, 1));
+  ctx.save(); ctx.globalAlpha = p;
+  ctx.fillStyle = "rgba(13,13,36,0.85)";
+  roundRect(100, 220, 800, 120, 8); ctx.fill();
+  ctx.strokeStyle = COL.cyan; ctx.lineWidth = 3;
+  roundRect(100, 220, 800, 120, 8); ctx.stroke();
+  txt(name, CX, 268, 44, COL.cyan, "center", COL.cyan);
+  txt(sub, CX, 318, 22, COL.dim, "center");
+  ctx.restore();
+}
+function bossBanner(name, lt){
+  const p = clamp(lt / 0.3, 0, 1);
+  ctx.save(); ctx.globalAlpha = p;
+  const blink = Math.floor(lt * 4) % 2 === 0;
+  txt("!! BOSS RAID !!", CX, 392, 30, blink ? COL.red : COL.gold, "center", COL.red);
+  txt(name, CX, 442, 40, COL.red, "center", COL.red);
+  ctx.restore();
+}
+function hpBar(label, hp, max, y){
+  const x = 100, w = 800, h = 34;
+  txt(label, x, y - 22, 24, COL.text, "left");
+  ctx.fillStyle = "#1a1a2e";
+  roundRect(x, y, w, h, 6); ctx.fill();
+  ctx.strokeStyle = "#e8f6ff"; ctx.lineWidth = 3;
+  roundRect(x, y, w, h, 6); ctx.stroke();
+  const frac = clamp(hp / max, 0, 1);
+  const gc = frac > 0.5 ? COL.green : frac > 0.25 ? COL.gold : COL.red;
+  if (frac > 0){
+    ctx.fillStyle = gc;
+    roundRect(x + 4, y + 4, (w - 8) * frac, h - 8, 4); ctx.fill();
+  }
+  txt(Math.round(hp) + " / " + max, x + w - 12, y + h / 2 + 1, 22, COL.text, "right");
+}
+// HP turun mulus dari `from` ke `to` selama [start, start+dur] waktu lokal.
+function hpDrain(lt, start, dur, from, to){
+  const p = clamp((lt - start) / dur, 0, 1);
+  return lerp(from, to, easeOut(p));
+}
+function statusLine(text, color, lt){
+  const p = clamp((lt - 0.3) / 0.3, 0, 1);
+  ctx.save(); ctx.globalAlpha = p;
+  txt(text, CX, 1380, 28, color, "center", color);
+  ctx.restore();
+}
+// Stempel merah miring "UNINSTALLED".
+function stamp(text, x, y){
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(-0.12);
+  ctx.font = font(30);
+  const w = ctx.measureText(text).width + 36;
+  ctx.fillStyle = "rgba(255,49,49,0.18)";
+  ctx.fillRect(-w / 2, -30, w, 60);
+  ctx.strokeStyle = COL.red; ctx.lineWidth = 4;
+  ctx.strokeRect(-w / 2, -30, w, 60);
+  txt(text, 0, 2, 30, COL.red, "center");
+  ctx.restore();
+}
+// Baris terminal diketik per karakter (charT dtk/karakter, jeda antar baris).
+function typeLines(lines, lt, x, y, lineH, color, size, charT, stagger){
+  charT = charT || 0.04;
+  stagger = (stagger === undefined) ? 1.3 : stagger;
+  ctx.font = size + "px monospace";
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  lines.forEach(function(ln, i){
+    const start = i * stagger;
+    const chars = Math.floor(clamp((lt - start) / charT, 0, ln.length));
+    if (chars <= 0) return;
+    ctx.fillStyle = color;
+    ctx.fillText(ln.slice(0, chars), x, y + i * lineH);
+    // kursor berkedip di ujung baris yang sedang diketik
+    if (chars < ln.length && Math.floor(lt * 3) % 2 === 0){
+      const w = ctx.measureText(ln.slice(0, chars)).width;
+      ctx.fillRect(x + w + 4, y + i * lineH - 12, 14, 24);
+    }
+  });
+}
+
+// ---------- MAKHLUK ERA (kecil, prosedural) ----------
+function drawTrilobite(x, y, s, alpha){
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#c98f4e";
+  ctx.beginPath(); ctx.ellipse(x, y, 46 * s, 30 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#7a5220"; ctx.lineWidth = 3 * s;
+  for (let i = -1; i <= 1; i++){
+    ctx.beginPath(); ctx.moveTo(x + i * 26 * s, y - 28 * s); ctx.lineTo(x + i * 26 * s, y + 28 * s); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(x - 44 * s, y); ctx.lineTo(x + 44 * s, y); ctx.stroke();
+  ctx.restore();
+}
+function drawAmmonite(x, y, s, alpha){
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.strokeStyle = "#e8b64c"; ctx.lineWidth = 6 * s;
+  ctx.beginPath(); ctx.arc(x, y, 34 * s, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, 20 * s, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, 8 * s, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+function drawFish(x, y, s, alpha){
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#7ab8c9";
+  ctx.beginPath(); ctx.ellipse(x, y, 40 * s, 18 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - 36 * s, y); ctx.lineTo(x - 58 * s, y - 16 * s);
+  ctx.lineTo(x - 58 * s, y + 16 * s); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#101018";
+  ctx.beginPath(); ctx.arc(x + 22 * s, y - 4 * s, 4 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawDino(x, y, s, alpha){
+  // Peta piksel dinosaurus kecil (kepala di kanan).
+  const map = [
+    "..........XX",
+    "..........XX",
+    "..........XXX",
+    "..XXXXXXXXXX",
+    ".XXXXXXXXXXX",
+    ".XXXXXXXXXX.",
+    "..XXXX.XXX..",
+    "..XX....XX..",
+    "..XX....XX.."
+  ];
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#9db38a";
+  const px = 6 * s;
+  map.forEach(function(row, r){
+    for (let c = 0; c < row.length; c++)
+      if (row[c] === "X") ctx.fillRect(x + c * px, y + r * px, px, px);
+  });
+  ctx.restore();
+}
+function drawAsteroid(x, y, s){
+  ctx.save();
+  ctx.fillStyle = "#8a8a9a";
+  ctx.beginPath(); ctx.arc(x, y, 34 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#5a5a6a";
+  ctx.beginPath(); ctx.arc(x - 10 * s, y - 8 * s, 12 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 12 * s, y + 10 * s, 9 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = COL.gold; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(x + 20, y - 40); ctx.lineTo(x + 60, y - 120); ctx.stroke();
+  ctx.restore();
+}
+function drawCreature(kind, x, y, alpha){
+  if (kind === "trilobit") drawTrilobite(x, y, 1.4, alpha);
+  else if (kind === "ammonit") drawAmmonite(x, y, 1.4, alpha);
+  else if (kind === "dino") drawDino(x, y, 1.4, alpha);
+  else if (kind === "ikan") drawFish(x, y, 1.4, alpha);
+}
+
+// ---------- ADEGAN ----------
+// Tiap fungsi menerima { t (global), lt (lokal), dur }.
+
+// 0-3 dtk — HOOK (harus muncul dalam 2 detik pertama).
+function drawHook(s){
+  const lt = s.lt;
+  bg("#050510", "#120a24");
+  popWord("DINOSAURUS:", CX, 420, 56, COL.text, 0.1, lt, COL.text);
+  if (lt > 0.5){
+    const p = easeOutBack(clamp((lt - 0.5) / 0.35, 0, 1));
+    ctx.save(); ctx.translate(CX, 540); ctx.scale(p, p);
+    glitchTxt("UNINSTALLED.", 0, 0, 56, COL.red, lt);
+    ctx.restore();
+  }
+  popWord("BELANGKAS:", CX, 760, 56, COL.text, 1.3, lt, COL.text);
+  if (lt > 1.8){
+    const p = easeOutBack(clamp((lt - 1.8) / 0.35, 0, 1));
+    ctx.save(); ctx.translate(CX, 880); ctx.scale(p, p);
+    txt("MASIH ONLINE.", 0, 0, 56, COL.green, "center", COL.green);
+    ctx.restore();
+    drawCrab(CX, 1180, 3.5);
+  }
+  // Dinosaurus kecil yang menghilang saat "di-uninstall".
+  if (lt < 1.5){
+    const a = lt < 1.0 ? 1 : 1 - (lt - 1.0) / 0.5;
+    drawDino(160, 1020, 1.2, a);
+  }
+}
+
+// 3-8 dtk — LOADING + judul + terminal.
+function drawLoading(s){
+  const lt = s.lt;
+  bg("#050510", "#0a0a20");
+  const p = clamp(lt / 3.2, 0, 1);
+  txt("MEMUAT 445.000.000 TAHUN...", CX, 320, 30, COL.text, "center", COL.cyan);
+  ctx.fillStyle = "#1a1a2e";
+  roundRect(140, 400, 720, 40, 6); ctx.fill();
+  if (p > 0){
+    ctx.fillStyle = COL.cyan;
+    roundRect(144, 404, 712 * p, 32, 4); ctx.fill();
+  }
+  txt(Math.floor(p * 100) + "%", CX, 480, 28, COL.cyan, "center");
+  if (lt > 3.2){
+    const q = easeOutBack(clamp((lt - 3.2) / 0.4, 0, 1));
+    ctx.save(); ctx.translate(CX, 680); ctx.scale(q, q);
+    txt("BELANGKAS", 0, 0, 84, COL.gold, "center", COL.gold);
+    ctx.restore();
+    txt("SURVIVOR EDITION", CX, 770, 36, COL.cyan, "center", COL.cyan);
+  }
+  // Terminal muncul segera setelah judul (lt>3.5), mengetik cepat supaya
+  // keempat baris sempat tampil sebelum adegan berakhir (lt=5).
+  if (lt > 3.5){
+    ctx.fillStyle = "rgba(13,13,36,0.95)";
+    roundRect(100, 900, 800, 300, 12); ctx.fill();
+    ctx.strokeStyle = COL.green; ctx.lineWidth = 3;
+    roundRect(100, 900, 800, 300, 12); ctx.stroke();
+    typeLines([
+      "> Last update: Ordovisium",
+      "> Patch notes: (kosong)",
+      "> Bukan kepiting. Kerabat",
+      "> laba-laba & kalajengking."
+    ], lt - 3.5, 140, 970, 64, COL.green, 24, 0.02, 0.25);
+  }
+}
+
+// Era biasa: latar berganti, makhluk era muncul, belangkas TETAP SAMA.
+function drawEra(s, name, sub, top, bottom, creatures){
+  const lt = s.lt;
+  bg(top, bottom);
+  bubbles(s.t, 14, COL.cyan);
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.fillRect(0, 1420, W, H - 1420);
+  banner(name, sub, lt);
+  creatures.forEach(function(c){
+    drawCreature(c.kind, c.x, c.y, 1);
+    txt(c.label, c.x, c.y + 90, 22, COL.dim, "center");
+  });
+  drawCrab(CX, 1180, 3.5);
+  statusLine("BELANGKAS: MASIH ONLINE", COL.green, lt);
+}
+
+// 14-17 dtk — PERM: BOSS "The Great Dying".
+function drawPerm(s){
+  const lt = s.lt;
+  bg("#2a0a0a", "#4a0f0f");
+  bubbles(s.t, 8, COL.red);
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.fillRect(0, 1420, W, H - 1420);
+  banner("PERM", "sekitar 252 juta tahun lalu", lt);
+  bossBanner("THE GREAT DYING", lt);
+  hpBar("KEHIDUPAN DI BUMI", hpDrain(lt, 0.8, 2.0, 100, 10), 100, 500);
+  // Gelombang kejut merah saat serangan.
+  if (lt > 1.2 && lt < 1.8){
+    const r = (lt - 1.2) / 0.6 * 500;
+    ctx.strokeStyle = "rgba(255,49,49," + (0.8 * (1 - (lt - 1.2) / 0.6)) + ")";
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(CX, 700, r, 0, Math.PI * 2); ctx.stroke();
+  }
+  // Trilobit berkedip lalu UNINSTALLED (punah di akhir Perm).
+  const gone = lt > 2.0;
+  const blink = gone ? (Math.floor(lt * 6) % 2 === 0 ? 0.25 : 1) : 1;
+  drawTrilobite(500, 700, 1.6, blink);
+  txt("TRILOBIT", 500, 800, 22, COL.dim, "center");
+  if (gone) stamp("UNINSTALLED", 500, 700);
+  drawCrab(CX, 1180, 3.5);
+  statusLine("BELANGKAS: MASIH ONLINE", COL.green, lt);
+}
+
+// 23-26 dtk — KAPUR: BOSS "Asteroid".
+function drawKapur(s){
+  const lt = s.lt;
+  bg("#1a0a2e", "#2e0a1a");
+  bubbles(s.t, 6, COL.magenta);
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.fillRect(0, 1420, W, H - 1420);
+  banner("KAPUR", "sekitar 145-66 juta tahun lalu", lt);
+  bossBanner("ASTEROID", lt);
+  hpBar("KEHIDUPAN DI BUMI", hpDrain(lt, 0.8, 2.0, 100, 25), 100, 500);
+  // Asteroid jatuh (0.5-1.5 dtk), lalu ledakan.
+  if (lt < 1.5){
+    const p = clamp(lt / 1.5, 0, 1);
+    drawAsteroid(lerp(820, 500, p), lerp(300, 900, p), 1.5);
+  } else if (lt < 1.9){
+    ctx.fillStyle = "rgba(255,180,60," + (0.5 * (1 - (lt - 1.5) / 0.4)) + ")";
+    ctx.fillRect(0, 0, W, H);
+  }
+  // Ammonit + dinosaurus berkedip lalu UNINSTALLED (punah di akhir Kapur).
+  const gone = lt > 2.0;
+  const blink = gone ? (Math.floor(lt * 6) % 2 === 0 ? 0.25 : 1) : 1;
+  drawAmmonite(300, 700, 1.4, blink);
+  txt("AMMONIT", 300, 800, 22, COL.dim, "center");
+  drawDino(700, 700, 1.4, blink);
+  txt("DINOSAURUS", 700, 800, 22, COL.dim, "center");
+  if (gone){ stamp("UNINSTALLED", 300, 700); stamp("UNINSTALLED", 700, 700); }
+  drawCrab(CX, 1180, 3.5);
+  statusLine("BELANGKAS: MASIH ONLINE", COL.green, lt);
+}
+
+// 26-30 dtk — KINI: pantai hari ini.
+function drawKini(s){
+  const lt = s.lt;
+  bg("#0a2e3a", "#2e5e4a");
+  bubbles(s.t, 12, COL.cyan);
+  ctx.fillStyle = "#c9a86a";
+  ctx.fillRect(0, 1420, W, H - 1420);
+  banner("KINI", "hari ini", lt);
+  drawCrab(CX, 1180, 3.5);
+  // Satu baris saja (supaya tetap satu baris dengan font Press Start 2P
+  // yang lebar) — "Masih jalan" sudah diwakili status di bawahnya.
+  para("445 juta tahun. Build sama.", CX, 1330, 28, COL.text, 800, 40);
+  statusLine("BELANGKAS: MASIH ONLINE", COL.green, lt);
+}
+
+// 30-38 dtk — ACHIEVEMENT x6 (1,3 dtk tiap popup).
+const ACHIEVEMENTS = [
+  { t: "DARAH BIRU", s: "Hemosianin: tembaga, bukan besi" },
+  { t: "CANGKANG KERAS", s: "Perisai luar yang kuat" },
+  { t: "TAHAN OKSIGEN RENDAH", s: "Tetap jalan walau oksigen tipis" },
+  { t: "KUAT PUASA LAMA", s: "Tahan tidak makan lama" },
+  { t: "GENERALIS HABITAT", s: "Laut dangkal sampai pantai" },
+  { t: "TELUR MASSAL", s: "Ribuan telur sekali bertelur" }
+];
+function drawAchievements(s){
+  const lt = s.lt;
+  bg("#0a0a1e", "#101035");
+  bubbles(s.t, 10, COL.gold);
+  txt("KENAPA TIDAK PUNAH?", CX, 280, 36, COL.gold, "center", COL.gold);
+  const idx = Math.min(ACHIEVEMENTS.length - 1, Math.floor(lt / 1.3));
+  const a = ACHIEVEMENTS[idx];
+  const localT = lt - idx * 1.3;
+  const p = easeOutBack(clamp(localT / 0.3, 0, 1));
+  ctx.save();
+  ctx.translate(CX, 700); ctx.scale(p, p);
+  ctx.fillStyle = "rgba(13,13,36,0.95)";
+  roundRect(-400, -110, 800, 260, 12); ctx.fill();
+  ctx.strokeStyle = COL.gold; ctx.lineWidth = 4;
+  roundRect(-400, -110, 800, 260, 12); ctx.stroke();
+  txt("★ ACHIEVEMENT ★", 0, -62, 26, COL.gold, "center");
+  txt(a.t, 0, 8, 40, COL.text, "center", COL.cyan);
+  ctx.restore();
+  // Subjudul (di luar scale agar tetap terbaca saat popup membesar).
+  para(a.s, CX, 778, 24, COL.dim, 760, 34);
+  txt((idx + 1) + " / 6", CX, 900, 24, COL.dim, "center");
+  drawCrab(CX, 1180, 3.5);
+  statusLine("BELANGKAS: MASIH ONLINE", COL.green, lt);
+}
+
+// 38-44 dtk — META SHIFT.
+function drawMeta(s){
+  const lt = s.lt;
+  bg("#0d0d24", "#1a0a2e");
+  txt("META SHIFT", CX, 280, 48, COL.magenta, "center", COL.magenta);
+  para("Spesies lain berebut meta baru.", CX, 350, 28, COL.text, 800, 40);
+  // Tiga spesies dengan versi yang naik terus (berebut meta).
+  const spots = [
+    { x: 220, kind: "ikan", label: "IKAN" },
+    { x: 500, kind: "burung", label: "BURUNG" },
+    { x: 780, kind: "mamalia", label: "MAMALIA" }
+  ];
+  spots.forEach(function(sp, i){
+    const y = 640 + (i % 2) * 60;
+    if (sp.kind === "ikan") drawFish(sp.x, y, 1.3, 1);
+    else if (sp.kind === "burung") drawBird(sp.x, y, 1.3);
+    else drawMammal(sp.x, y, 1.3);
+    txt(sp.label, sp.x, y + 80, 22, COL.dim, "center");
+    // Nomor versi naik cepat — meta terus berubah.
+    const v = 2 + Math.floor(lt * 2);
+    txt("v" + v + "." + (Math.floor(lt * 10) % 10), sp.x, y + 120, 26,
+        Math.floor(lt * 4) % 2 === 0 ? COL.magenta : COL.gold, "center");
+  });
+  if (Math.floor(lt * 3) % 2 === 0)
+    txt("META BARU!", CX, 900, 28, COL.magenta, "center", COL.magenta);
+  drawCrab(CX, 1180, 3.5);
+  // Stempel di atas belangkas: tidak ikut update.
+  ctx.save();
+  ctx.translate(CX, 980); ctx.rotate(-0.08);
+  ctx.font = font(28);
+  const w = ctx.measureText("TIDAK UPDATE").width + 32;
+  ctx.fillStyle = "rgba(57,255,20,0.15)";
+  ctx.fillRect(-w / 2, -28, w, 56);
+  ctx.strokeStyle = COL.green; ctx.lineWidth = 4;
+  ctx.strokeRect(-w / 2, -28, w, 56);
+  txt("TIDAK UPDATE", 0, 2, 28, COL.green, "center");
+  ctx.restore();
+  para("Belangkas: build lama, masih jalan.", CX, 1400, 28, COL.green, 800, 40);
+}
+function drawBird(x, y, s){
+  ctx.save();
+  ctx.strokeStyle = "#e8f6ff"; ctx.lineWidth = 5 * s; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(x - 18 * s, y, 18 * s, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x + 18 * s, y, 18 * s, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+  ctx.restore();
+}
+function drawMammal(x, y, s){
+  ctx.save();
+  ctx.fillStyle = "#b08954";
+  ctx.beginPath(); ctx.arc(x, y, 30 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x - 20 * s, y - 24 * s, 10 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 20 * s, y - 24 * s, 10 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#101018";
+  ctx.beginPath(); ctx.arc(x - 10 * s, y - 4 * s, 4 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 10 * s, y - 4 * s, 4 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// 44-54 dtk — FINAL BOSS "Manusia".
+function bossHp(lt){
+  if (lt < 2) return 100;
+  if (lt < 3.5) return lerp(100, 70, easeOut((lt - 2) / 1.5));
+  if (lt < 5) return 70;
+  if (lt < 6.5) return lerp(70, 45, easeOut((lt - 5) / 1.5));
+  if (lt < 8) return 45;
+  if (lt < 9.5) return lerp(45, 25, easeOut((lt - 8) / 1.5));
+  return 25;
+}
+function drawFinalBoss(s){
+  const lt = s.lt;
+  bg("#1a0505", "#2e0a0a");
+  bossBanner("MANUSIA", lt);
+  const hp = bossHp(lt);
+  hpBar("HP BELANGKAS", hp, 100, 500);
+  // Tiga serangan, muncul berurutan.
+  const attacks = [
+    { at: 2, label: "✕ DITANGKAP", y: 600 },
+    { at: 5, label: "✕ PANTAI BERTELUR HILANG", y: 650 },
+    { at: 8, label: "✕ DARAH DIAMBIL", y: 700 }
+  ];
+  attacks.forEach(function(a){
+    if (lt >= a.at){
+      const p = clamp((lt - a.at) / 0.3, 0, 1);
+      ctx.save(); ctx.globalAlpha = p;
+      txt(a.label, CX, a.y, 28, COL.red, "center", COL.red);
+      ctx.restore();
+    }
+  });
+  drawCrab(CX, 1180, 3.5);
+  // Vignette merah saat HP turun.
+  const dmg = (100 - hp) / 100;
+  if (dmg > 0){
+    ctx.fillStyle = "rgba(255,49,49," + (dmg * 0.10) + ")";
+    ctx.fillRect(0, 0, W, H);
+  }
+  para("Untuk pertama kalinya, HP belangkas turun.", CX, 1400, 28, COL.red, 800, 40);
+}
+
+// 54-60 dtk — OUTRO terminal, lalu loop.
+function drawOutro(s){
+  const lt = s.lt;
+  bg("#050510", "#0a0a1e");
+  drawCrab(CX, 1180, 3.5);
+  ctx.fillStyle = "rgba(13,13,36,0.95)";
+  roundRect(100, 500, 800, 320, 12); ctx.fill();
+  ctx.strokeStyle = COL.green; ctx.lineWidth = 3;
+  roundRect(100, 500, 800, 320, 12); ctx.stroke();
+  typeLines([
+    "> Developer note:",
+    "> Belum ada patch untuk ini.",
+    "> Tolong bantu jaga pantainya."
+  ], lt, 140, 580, 64, COL.green, 24);
+  if (lt > 5.2) txt("— LOOP —", CX, 1400, 24, COL.dim, "center");
+}
+
+// ---------- DAFTAR ADEGAN ----------
+const SCENES = [
+  { id: "hook",        a: 0,  b: 3,  draw: drawHook },
+  { id: "loading",     a: 3,  b: 8,  draw: drawLoading },
+  { id: "ordovisium",  a: 8,  b: 11, draw: function(s){ drawEra(s, "ORDOVISIUM", "sekitar 445 juta tahun lalu", "#06283a", "#0a4a5e", [{ kind: "trilobit", x: 500, y: 700, label: "TRILOBIT" }]); } },
+  { id: "devon",       a: 11, b: 14, draw: function(s){ drawEra(s, "DEVON", "sekitar 419-359 juta tahun lalu", "#07333a", "#0d5e52", [{ kind: "trilobit", x: 300, y: 700, label: "TRILOBIT" }, { kind: "ikan", x: 700, y: 700, label: "IKAN" }]); } },
+  { id: "perm",        a: 14, b: 17, draw: drawPerm },
+  { id: "trias",       a: 17, b: 20, draw: function(s){ drawEra(s, "TRIAS", "sekitar 252-201 juta tahun lalu", "#1a2e0a", "#3a5e14", [{ kind: "ammonit", x: 500, y: 700, label: "AMMONIT" }]); } },
+  { id: "jura",        a: 20, b: 23, draw: function(s){ drawEra(s, "JURA", "sekitar 201-145 juta tahun lalu", "#0a2e1a", "#145e2e", [{ kind: "ammonit", x: 300, y: 700, label: "AMMONIT" }, { kind: "dino", x: 700, y: 700, label: "DINOSAURUS" }]); } },
+  { id: "kapur",       a: 23, b: 26, draw: drawKapur },
+  { id: "kini",        a: 26, b: 30, draw: drawKini },
+  { id: "achieve",     a: 30, b: 38, draw: drawAchievements },
+  { id: "meta",        a: 38, b: 44, draw: drawMeta },
+  { id: "boss",        a: 44, b: 54, draw: drawFinalBoss },
+  { id: "outro",       a: 54, b: 60, draw: drawOutro }
+];
+function sceneAt(t){
+  for (const s of SCENES) if (t >= s.a && t < s.b) return s;
+  return SCENES[0];
+}
+
+// ---------- EFEK GLOBAL (deterministik dari waktu) ----------
+// Screen shake hanya saat boss menyerang (jendela waktu global).
+function shakeAmp(t){
+  const hits = [[15.2, 15.9], [16.3, 16.9], [24.2, 24.9], [46.0, 46.7], [49.0, 49.7], [52.0, 52.7]];
+  for (const h of hits){
+    if (t >= h[0] && t <= h[1]) return 16 * (1 - (t - h[0]) / (h[1] - h[0])) + 4;
+  }
+  return 0;
+}
+// Flash blok piksel acak saat transisi adegan.
+function pixelFlash(){
+  for (let i = 0; i < 90; i++){
+    const x = Math.floor(hash(i * 1.3 + Math.random() * 10) * (W / 24)) * 24;
+    const y = Math.floor(hash(i * 2.7 + Math.random() * 10) * (H / 24)) * 24;
+    ctx.fillStyle = Math.random() < 0.5 ? "rgba(255,255,255,0.85)" : "rgba(0,240,255,0.7)";
+    ctx.fillRect(x, y, 24, 24);
+  }
+}
+function fadeBlack(a){
+  ctx.fillStyle = "rgba(5,5,16," + clamp(a, 0, 1) + ")";
+  ctx.fillRect(0, 0, W, H);
+}
+function drawDebug(t, s){
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,49,49,0.8)"; ctx.lineWidth = 2; ctx.setLineDash([12, 8]);
+  ctx.beginPath(); ctx.moveTo(0, SAFE.top); ctx.lineTo(W, SAFE.top); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, SAFE.bottom); ctx.lineTo(W, SAFE.bottom); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(SAFE.right, 0); ctx.lineTo(SAFE.right, H); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = "20px monospace"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+  ctx.fillStyle = COL.red;
+  ctx.fillText("t=" + t.toFixed(2) + " · " + s.id + " · speed=" + SPEED, 20, 20);
+  ctx.restore();
+}
+
+// ---------- RENDER UTAMA ----------
+function render(t){
+  const s = sceneAt(t);
+  const lt = t - s.a;
+  const sh = shakeAmp(t);
+  ctx.save();
+  if (sh > 0) ctx.translate((Math.random() - 0.5) * 2 * sh, (Math.random() - 0.5) * 2 * sh);
+  s.draw({ t: t, lt: lt, dur: s.b - s.a });
+  ctx.restore();
+  if (lt < 0.12 && t > 0.05) pixelFlash();   // flash transisi
+  if (t < 0.3) fadeBlack(1 - t / 0.3);        // fade dari hitam (awal loop)
+  if (t > TOTAL_DURATION - 0.5) fadeBlack((t - (TOTAL_DURATION - 0.5)) / 0.5); // fade ke hitam (akhir loop)
+  if (DEBUG) drawDebug(t, s);
+}
+
+// ---------- LAYAR AWAL (tombol MULAI) ----------
+const START_BTN = { x: 200, y: 1230, w: 600, h: 140 };
+function drawStart(){
+  bg("#050510", "#0d0d24");
+  txt("BELANGKAS", CX, 420, 84, COL.gold, "center", COL.gold);
+  txt("SURVIVOR EDITION", CX, 510, 36, COL.cyan, "center", COL.cyan);
+  drawCrab(CX, 800, 4);
+  para("445 juta tahun. Build sama. Masih jalan.", CX, 1060, 28, COL.text, 800, 40);
+  // Tombol MULAI (berdenyut pelan).
+  const p = 1 + Math.sin(performance.now() / 300) * 0.04;
+  ctx.save();
+  ctx.translate(CX, 1300); ctx.scale(p, p);
+  ctx.fillStyle = COL.green;
+  roundRect(-300, -70, 600, 140, 14); ctx.fill();
+  ctx.strokeStyle = "#062b06"; ctx.lineWidth = 4;
+  roundRect(-300, -70, 600, 140, 14); ctx.stroke();
+  txt("▶ MULAI", 0, 4, 48, "#062b06", "center");
+  ctx.restore();
+  txt("R = restart · M = musik · ?speed=1.5", CX, 1440, 20, COL.dim, "center");
+}
+
+// ---------- INPUT ----------
+let playing = false;
+let elapsed = START_T;
+function startPlaying(){
+  playing = true;
+  elapsed = 0;
+  document.body.classList.add("playing");
+}
+canvas.addEventListener("click", function(e){
+  if (playing) return;
+  const r = canvas.getBoundingClientRect();
+  const lx = (e.clientX - r.left) / r.width * W;
+  const ly = (e.clientY - r.top) / r.height * H;
+  if (lx >= START_BTN.x && lx <= START_BTN.x + START_BTN.w &&
+      ly >= START_BTN.y && ly <= START_BTN.y + START_BTN.h){
+    startPlaying();
+  }
+});
+window.addEventListener("keydown", function(e){
+  if (e.key === "r" || e.key === "R"){ elapsed = 0; if (!playing) startPlaying(); }
+  else if (e.key === "m" || e.key === "M"){ toggleMusic(); }
+  else if ((e.key === "Enter" || e.key === " ") && !playing){ startPlaying(); }
+});
+
+// ---------- MUSIK CHIPTUNE (WebAudio, mati by default, tombol M) ----------
+let audioCtx = null, musicOn = false, musicTimer = null, step = 0;
+const MELODY = [440, 523, 659, 523, 587, 659, 784, 659];
+const BASS = [110, 110, 131, 98];
+function blip(freq, t, dur, type, vol){
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t); o.stop(t + dur);
+}
+function toggleMusic(){
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  musicOn = !musicOn;
+  if (musicOn){
+    step = 0;
+    musicTimer = setInterval(function(){
+      if (!musicOn) return;
+      const t = audioCtx.currentTime;
+      blip(MELODY[step % MELODY.length], t, 0.22, "square", 0.04);
+      if (step % 2 === 0) blip(BASS[Math.floor(step / 2) % BASS.length], t, 0.22, "triangle", 0.06);
+      step++;
+    }, 220);
+  } else if (musicTimer){
+    clearInterval(musicTimer);
+  }
+}
+
+// ---------- LOOP UTAMA ----------
+let lastNow = null;
+function frame(now){
+  requestAnimationFrame(frame);
+  if (lastNow === null) lastNow = now;
+  let dt = (now - lastNow) / 1000;
+  lastNow = now;
+  if (dt > 0.1) dt = 0.1; // cegah lompatan besar (tab tidak aktif, dsb.)
+  if (playing){
+    elapsed += dt * SPEED;
+    if (elapsed >= TOTAL_DURATION) elapsed -= TOTAL_DURATION; // loop mulus
+  }
+  if (!playing) drawStart();
+  else render(elapsed);
+}
+if (AUTO || params.has("t")){ playing = true; document.body.classList.add("playing"); }
+// Hook debug (untuk uji otomatis): baca waktu & adegan dari console.
+window.__belangkas = {
+  get t(){ return playing ? elapsed : -1; },
+  get playing(){ return playing; },
+  get scene(){ return playing ? sceneAt(elapsed).id : "start"; }
+};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
