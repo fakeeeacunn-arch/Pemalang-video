@@ -44,7 +44,14 @@
     Catatan: Basecamp Dwarawati (OSM) jatuh 35 m dari garis batas
     Batang/Banjarnegara versi BPS — praktis di perbatasan; label tetap
     Banjarnegara (desa dan jalurnya Banjarnegara).
-  TAHAP 3 — NARASI DAN KONTROL ........................... BELUM
+  TAHAP 3 — NARASI DAN KONTROL ........................... SELESAI
+    Kartu adegan menjadi panel narasi (1-2 kalimat per adegan) dengan
+    tombol Jeda/Mainkan, Ulangi, Suara Nyala/Mati (Web Speech API
+    id-ID; tombol suara disembunyikan bila peramban tidak mendukung),
+    dan 7 titik lompat ke adegan. Saat animasi berjalan, drag dan zoom
+    manual dimatikan; saat Jeda, dibuka lagi supaya pengguna bisa
+    menjelajah. Bila ubin satelit gagal dimuat, tampil pesan
+    "Citra satelit tidak dapat dimuat" di atas latar gelap.
   TAHAP 4 — FITUR TAMBAHAN ............................... BELUM
   TAMBAHAN — mode cadangan SVG, panel kredit,
              tombol Rekam ................................ BELUM
@@ -161,6 +168,44 @@
     #kartu-adegan { left: 10px; right: 10px; bottom: auto; top: 126px; max-width: none; }
     #kartu-adegan h2 { font-size: 14px; }
   }
+
+  /* ——— Kontrol Tahap 3 (di dalam kartu adegan) ———
+     Kartu induknya pointer-events:none supaya tidak menghalangi peta;
+     baris kontrol ini mengaktifkannya kembali untuk tombol-tombolnya. */
+  #kartu-adegan .kontrol {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    margin-top: 9px; padding-top: 9px;
+    border-top: 1px solid rgba(255,255,255,0.14);
+    pointer-events: auto;
+  }
+  #kartu-adegan .kontrol button {
+    background: rgba(255,255,255,0.08); color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.25); border-radius: 999px;
+    padding: 4px 10px; font: 700 11.5px/1.4 system-ui, sans-serif;
+    cursor: pointer;
+  }
+  #kartu-adegan .kontrol button:hover { background: rgba(255,255,255,0.16); }
+  #kartu-adegan .kontrol button.utama { border-color: rgba(255,210,63,0.65); color: #ffd23f; }
+  #kartu-adegan .kontrol .lompat { display: flex; gap: 4px; margin-left: auto; }
+  #kartu-adegan .kontrol .lompat button {
+    width: 22px; height: 22px; padding: 0; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  #kartu-adegan .kontrol .lompat button.aktif { background: #ffd23f; color: #0b1220; border-color: #ffd23f; }
+
+  /* ——— Peta terkunci (Tahap 3): tombol zoom ikut dimatikan ——— */
+  #peta.terkunci .leaflet-control-zoom { pointer-events: none; opacity: 0.35; }
+
+  /* ——— Pesan bila citra satelit gagal dimuat (Tahap 3) ——— */
+  #gagal-ubin {
+    position: absolute; left: 50%; top: 46%; z-index: 900;
+    transform: translate(-50%, -50%);
+    background: rgba(8, 15, 30, 0.88); color: #e2e8f0;
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 10px;
+    padding: 10px 16px; font: 700 13px/1.4 system-ui, sans-serif;
+    pointer-events: none; white-space: nowrap;
+  }
+  #gagal-ubin[hidden] { display: none; }
 
   /* ——— Label jalur pendakian (Tahap 2) ——— */
   .label-jalur {
@@ -295,7 +340,16 @@
   <span class="lencana-adegan" id="lencana-adegan">Adegan 1 &middot; Jawa Tengah</span>
   <h2 id="judul-adegan">Puncak Prau: Satu Titik, Empat Kabupaten</h2>
   <p id="teks-adegan">Di Dataran Tinggi Dieng, Jawa Tengah &mdash; satu puncak yang jadi batas empat kabupaten.</p>
+  <div class="kontrol">
+    <button id="btn-jeda" class="utama" type="button">Jeda</button>
+    <button id="btn-ulang" type="button">Ulangi</button>
+    <button id="btn-suara" type="button">Suara: Nyala</button>
+    <span class="lompat" id="lompat-adegan" title="Lompat ke adegan"></span>
+  </div>
 </div>
+
+<!-- Pesan bila citra satelit gagal dimuat (Tahap 3). -->
+<div id="gagal-ubin" hidden>Citra satelit tidak dapat dimuat</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js">
 </script>
@@ -352,7 +406,7 @@ const LABEL = {
 const peta = L.map('peta', { zoomControl: false }).setView(PUNCAK, 8);
 L.control.zoom({ position: 'bottomleft' }).addTo(peta);
 
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+const lapisanSatelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
   maxNativeZoom: 17,
   maxZoom: 18,
   attribution: 'Citra satelit &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
@@ -457,12 +511,14 @@ URUTAN.forEach(nama => {
 // Gambar batas baru dimulai saat Adegan 2 (Dieng) — dipanggil oleh
 // mesin adegan Tahap 2, dan dipanggil ulang tiap pengulangan.
 function mulaiGambarBatas() {
+  const gen = generasi; // batalkan gambar bila ada Replay / lompat
 URUTAN.forEach((nama, i) => {
     const item = daftarPemilik[i];
     const mulaiMs = i * (DURASI_GAMBAR + JEDA_ANTAR);
     const terakhir = i === URUTAN.length - 1;
-  
+
     setTimeout(() => {
+      if (generasi !== gen) return;
       // Sorotan pindah ke kabupaten ini; yang sudah selesai meredup.
       daftarPemilik.forEach(it => { if (it !== item && it.selesai) redupkan(it); });
       // "Gelap dulu": garis muncul pucat, lalu digambar satu per satu.
@@ -477,12 +533,12 @@ URUTAN.forEach((nama, i) => {
         void path.getBoundingClientRect(); // paksa reflow supaya transisi jalan
         path.style.strokeDashoffset = '0';
       });
-      setTimeout(() => nyalakan(item, terakhir), DURASI_GAMBAR);
+      setTimeout(() => { if (generasi === gen) nyalakan(item, terakhir, gen); }, DURASI_GAMBAR);
     }, mulaiMs);
   });
 }
 
-function nyalakan(item, terakhir) {
+function nyalakan(item, terakhir, gen) {
   item.garis.forEach(g => {
     const path = g.getElement();
     if (path) path.style.strokeDasharray = 'none'; // garis akhir: solid
@@ -494,7 +550,7 @@ function nyalakan(item, terakhir) {
   if (elLabel) elLabel.querySelector('.label-kab').classList.add('tampil');
   if (terakhir) {
     // Finale: keempat kabupaten mekar bersama.
-    setTimeout(() => daftarPemilik.forEach(terangkan), 600);
+    setTimeout(() => { if (generasi === gen) daftarPemilik.forEach(terangkan); }, 600);
   }
 }
 
@@ -538,7 +594,34 @@ const RUTE_ASLI = {
 };
 
 
-const tunggu = ms => new Promise(r => setTimeout(r, ms * SKALA_WAKTU));
+// =====================================================================
+// TAHAP 3 — NARASI DAN KONTROL
+// =====================================================================
+// Jam main yang bisa dijeda + generasi (untuk Replay / lompat adegan).
+let jeda = false;
+let totalJedaMs = 0;
+let mulaiJedaMs = 0;
+let generasi = 0;         // naik tiap Replay / lompat adegan
+let adeganBerikutnya = 0; // indeks adegan yang diminta (0 = dari awal)
+let suaraNyala = true;
+
+function waktuMain() {
+  return performance.now() - totalJedaMs - (jeda ? performance.now() - mulaiJedaMs : 0);
+}
+
+// Tunggu yang menghormati jeda dan batal bila ada Replay / lompat.
+function tunggu(ms) {
+  const gen = generasi;
+  const target = waktuMain() + ms * SKALA_WAKTU;
+  return new Promise(selesai => {
+    const cek = () => {
+      if (generasi !== gen) return selesai();
+      if (waktuMain() >= target) return selesai();
+      setTimeout(cek, 100);
+    };
+    cek();
+  });
+}
 
 // Terbang halus; selesai saat peta berhenti bergerak (moveend) atau batas waktu.
 function terbang(ke, zoom, durasiDetik) {
@@ -564,6 +647,9 @@ function tampilkanAdegan(no, nama, judul, teksHtml) {
   elTeksAdegan.innerHTML = teksHtml;
   if (elLencana) elLencana.textContent = `Adegan ${no} · ${nama}`;
   elKartu.classList.add('tampil');
+  // Tahap 3: tandai titik lompat yang aktif + bacakan narasinya.
+  document.querySelectorAll('#lompat-adegan button').forEach((b, i) => b.classList.toggle('aktif', i === no - 1));
+  bicara(teksBersih(teksHtml));
 }
 
 // ——— Sorotan Dataran Tinggi Dieng (Adegan 2) ———
@@ -692,12 +778,13 @@ function animasiPendaki(durasiMs) {
       const pj = jarakM(JALUR_PENDAKI[i], JALUR_PENDAKI[i + 1]);
       ruas.push(pj); total += pj;
     }
-    const mulai = performance.now();
+    const mulaiMain = waktuMain();
     pendakiJalan = true;
     let terakhirPan = 0;
     (function langkah(now) {
       if (!pendakiJalan) return selesai();
-      const t = Math.min(1, (now - mulai) / durasiMs);
+      // Jam main membeku saat jeda, jadi titik pendaki ikut membeku.
+      const t = Math.min(1, (waktuMain() - mulaiMain) / durasiMs);
       const halus = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; // ease in-out
       let sisa = halus * total, pos = JALUR_PENDAKI[0];
       for (let i = 0; i < ruas.length; i++) {
@@ -712,7 +799,7 @@ function animasiPendaki(durasiMs) {
       }
       pendakiMarker.setLatLng(pos);
       // Kamera mengikuti pendaki supaya titiknya selalu terlihat di layar.
-      if (now - terakhirPan > 400) {
+      if (!jeda && now - terakhirPan > 400) {
         terakhirPan = now;
         peta.panTo(pos, { animate: true, duration: 0.5 });
       }
@@ -728,13 +815,15 @@ function animasiPendaki(durasiMs) {
         peta.panTo(pos, { animate: true, duration: 0.5 }); // akhiri tepat di titik pendaki
         selesai();
       }
-    })(mulai);
+    })(performance.now());
   });
 }
 
 // ——— Adegan 4: terbang ke tiap jalur pendakian ———
 async function jalankanSemuaJalur() {
+  const gen = generasi;
   for (const j of JALUR) {
+    if (generasi !== gen) return;
     const rute = RUTE_ASLI[j.id];
     const tengah = rute
       ? rute[Math.floor(rute.length / 2)]
@@ -768,7 +857,11 @@ const ADEGAN = [
     teks: 'Banjarnegara hanya dilalui dua jalur ini &mdash; sedangkan puncaknya tetap batas empat kabupaten.',
     terbang: { ke: [-7.1940, 109.9170], zoom: 13, durasi: 2.2 },
     aksi: async () => {
-      for (const j of JALUR_BANJAR) await gambarJalur(j, ABU);
+      const gen = generasi;
+      for (const j of JALUR_BANJAR) {
+        if (generasi !== gen) return;
+        await gambarJalur(j, ABU);
+      }
     },
     tahan: 4000 },
   { no: 6, nama: 'Sabana Puncak', judul: 'Sabana di atas awan',
@@ -818,14 +911,124 @@ async function resetAnimasi() {
 }
 
 async function putarAnimasi() {
-  let pertama = true;
   while (true) {
-    if (!pertama) await resetAnimasi();
-    pertama = false;
-    for (const a of ADEGAN) await jalankanAdegan(a);
+    const mulai = adeganBerikutnya;
+    adeganBerikutnya = 0;
+    const gen = generasi;
+    for (let i = mulai; i < ADEGAN.length; i++) {
+      if (generasi !== gen) break; // ada Replay / lompat adegan
+      await jalankanAdegan(ADEGAN[i]);
+    }
+    await resetAnimasi();
   }
 }
 
+// ——— TAHAP 3: tombol kontrol + suara + kunci peta + ubin gagal ———
+const elBtnJeda = document.getElementById('btn-jeda');
+const elBtnUlang = document.getElementById('btn-ulang');
+const elBtnSuara = document.getElementById('btn-suara');
+const elLompat = document.getElementById('lompat-adegan');
+const elGagalUbin = document.getElementById('gagal-ubin');
+
+// ——— Narasi suara (Web Speech API, bahasa Indonesia) ———
+const suaraDidukung = 'speechSynthesis' in window;
+let teksAdeganAktif = '';
+function teksBersih(html) {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  return (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+}
+function bicara(teks) {
+  teksAdeganAktif = teks;
+  if (!suaraNyala || !suaraDidukung || !teks) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(teks);
+    u.lang = 'id-ID';
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  } catch (e) { /* suara gagal: panel teks tetap tampil */ }
+}
+
+// ——— Kunci / buka interaksi peta ———
+function kunciPeta(kunci) {
+  const cara = kunci ? 'disable' : 'enable';
+  peta.dragging[cara]();
+  peta.scrollWheelZoom[cara]();
+  peta.doubleClickZoom[cara]();
+  peta.touchZoom[cara]();
+  peta.boxZoom[cara]();
+  peta.keyboard[cara]();
+  document.getElementById('peta').classList.toggle('terkunci', kunci);
+}
+
+// ——— Jeda / lanjut ———
+function aturJeda(mauJeda) {
+  if (mauJeda === jeda) return;
+  if (mauJeda) {
+    mulaiJedaMs = performance.now();
+    jeda = true;
+    kunciPeta(false); // saat jeda, pengguna boleh menjelajah peta
+    if (suaraDidukung) { try { speechSynthesis.pause(); } catch (e) {} }
+    elBtnJeda.textContent = 'Mainkan';
+  } else {
+    totalJedaMs += performance.now() - mulaiJedaMs;
+    jeda = false;
+    kunciPeta(true);
+    if (suaraDidukung) { try { speechSynthesis.resume(); } catch (e) {} }
+    elBtnJeda.textContent = 'Jeda';
+  }
+}
+
+// ——— Ulangi / lompat ke adegan ———
+function lompatKe(noAdegan) {
+  adeganBerikutnya = noAdegan - 1;
+  generasi++;
+  pendakiJalan = false; // hentikan pendaki bila sedang berjalan
+  if (suaraDidukung) { try { speechSynthesis.cancel(); } catch (e) {} }
+}
+
+elBtnJeda.addEventListener('click', () => aturJeda(!jeda));
+elBtnUlang.addEventListener('click', () => lompatKe(1));
+elBtnSuara.addEventListener('click', () => {
+  suaraNyala = !suaraNyala;
+  elBtnSuara.textContent = suaraNyala ? 'Suara: Nyala' : 'Suara: Mati';
+  if (!suaraNyala) {
+    if (suaraDidukung) { try { speechSynthesis.cancel(); } catch (e) {} }
+  } else bicara(teksAdeganAktif);
+});
+if (!suaraDidukung) elBtnSuara.style.display = 'none';
+
+// Titik lompat 1-7 (satu tombol per adegan).
+ADEGAN.forEach(a => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = String(a.no);
+  b.title = 'Ke Adegan ' + a.no + ': ' + a.nama;
+  b.addEventListener('click', () => lompatKe(a.no));
+  elLompat.appendChild(b);
+});
+
+// Bila suara diblokir sebelum interaksi pertama (aturan autoplay
+// peramban), coba lagi saat pengguna pertama kali menyentuh layar.
+document.addEventListener('pointerdown', function sekali() {
+  if (suaraNyala && suaraDidukung && !jeda && !speechSynthesis.speaking && teksAdeganAktif) bicara(teksAdeganAktif);
+}, { once: true });
+
+// Bila ubin satelit gagal dimuat (mis. tidak ada internet), tampilkan
+// pesan di atas latar gelap; bila ada ubin yang berhasil, sembunyikan lagi.
+let gagalUbin = 0;
+lapisanSatelit.on('tileerror', () => {
+  gagalUbin++;
+  if (gagalUbin >= 5) elGagalUbin.hidden = false;
+});
+lapisanSatelit.on('tileload', () => {
+  gagalUbin = 0;
+  elGagalUbin.hidden = true;
+});
+
+// Mulai dalam keadaan terkunci (animasi berjalan) lalu putar.
+kunciPeta(true);
 putarAnimasi();
 
 </script>
