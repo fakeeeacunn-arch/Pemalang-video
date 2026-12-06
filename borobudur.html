@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOROBUDUR — Babak 1–2: Pembangunan &amp; Kejayaan, dalam tinta</title>
+<title>BOROBUDUR — Babak 1–3: Pembangunan, Kejayaan &amp; Terlupakan, dalam tinta</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: #141210; }
@@ -55,19 +55,19 @@
   <div class="start-screen" id="startScreen">
     <div class="start-title">BOROBUDUR</div>
     <div class="start-rule"></div>
-    <div class="start-sub">Kisah candi dalam tinta &mdash; Babak 1&ndash;2: Pembangunan &amp; Kejayaan</div>
+    <div class="start-sub">Kisah candi dalam tinta &mdash; Babak 1&ndash;3: Pembangunan, Kejayaan &amp; Terlupakan</div>
     <button id="startBtn">MULAI</button>
     <div class="start-hint">R = ulangi</div>
   </div>
 </div>
 <script>
 "use strict";
-/* BOROBUDUR Babak 1-2: Pembangunan & Kejayaan. Animasi sumi-e berjiwa
-   Jawa, 16:9, canvas 2D. Satu sapuan kuas menjadi garis waktu sejarah
-   candi. TOTAL 50 detik, 8 adegan. Tanpa suara. R = ulangi.
-   Mesin data-driven: tambah babak = tambah entri SCENES. */
+/* BOROBUDUR Babak 1-3: Pembangunan, Kejayaan & Terlupakan. Animasi
+   sumi-e berjiwa Jawa, 16:9, canvas 2D. Satu sapuan kuas menjadi
+   garis waktu sejarah candi. TOTAL 75 detik, 12 adegan. Tanpa suara.
+   R = ulangi. Mesin data-driven: tambah babak = tambah entri SCENES. */
 const W = 1920, H = 1080;
-const TOTAL = 50;
+const TOTAL = 75;
 const INK = "#1a1a1a";
 const INK2 = "#3a3a3a";
 const INK3 = "#6a6a62";
@@ -1032,6 +1032,222 @@ function drawPuncak(g, lt) {
   eraLabel(g, "ARUPADHATU", seg(lt, 0.3, 0.5) * 0.9);
 }
 
+/* ---------- BABAK 3: TERLUPAKAN (t 50-75) ---------- */
+/* Suasana Babak 3 LEBIH GELAP dan berat dari Babak 1-2: lebih banyak
+   tinta, kabut tebal, kontras meredup, tapi tetap monokrom. Emas
+   TETAP dicadangkan untuk Tahap 4; tidak dipakai di sini. Bentuk
+   candi/stupa/Buddha memakai hasil remake foto Tuan (?v=5). */
+/* Wash gelap menyeluruh: cahaya meredup seiring babak. Digambar
+   SETELAH candi supaya semuanya ikut meredup, sebelum label. */
+function darkWash(g, alpha) {
+  if (alpha <= 0) return;
+  g.save();
+  g.globalAlpha = alpha * alphaMul;
+  g.fillStyle = "#4a4438";
+  g.fillRect(0, 0, W, H);
+  g.restore();
+}
+/* Hujan abu: partikel jatuh dipercepat gravitasi (easeInQuad).
+   Deterministik: mulberry32(seed) memberi parameter yang sama di
+   tiap frame, jadi ?auto=1&t=N memberi frame yang bisa diuji. */
+function ashFall(g, lt, count, seed, alpha) {
+  const rnd = mulberry32(seed);
+  for (let k = 0; k < count; k++) {
+    const x0 = rnd() * W;
+    const off = rnd();
+    const rate = 0.10 + rnd() * 0.12;
+    const drift = (rnd() - 0.5) * 140;
+    const size = 1.5 + rnd() * 3.5;
+    const age = (lt * rate + off) % 1;
+    const y = -20 + easeInQuad(age) * (H + 60);
+    const x = x0 + drift * age + Math.sin(lt * 0.8 + k * 1.3) * 8;
+    g.save();
+    g.globalAlpha = (0.3 + 0.5 * (1 - age)) * alpha * alphaMul;
+    g.fillStyle = INK3;
+    g.beginPath(); g.arc(x, y, size, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+}
+/* Pohon: batang tumbuh dari tanah (easeOutBack = "mendarat" lalu
+   tenang, seperti teras candi), tajuk berupa gumpalan noda tinta
+   yang mekar setelah batang 55% tumbuh. */
+function tree(g, x, yBase, h, s, frac, seed) {
+  if (frac <= 0) return;
+  const rnd = mulberry32(seed);
+  brush(g, cubic([x, yBase], [x + 8 * s, yBase - h * 0.45], [x - 6 * s, yBase - h * 0.8], [x + 4 * s, yBase - h]), 14 * s, 5 * s, 0.9, INK, frac);
+  brush(g, quad([x, yBase - h * 0.55], [x - 40 * s, yBase - h * 0.7], [x - 70 * s, yBase - h * 0.62]), 8 * s, 3 * s, 0.85, INK2, clamp((frac - 0.4) / 0.6, 0, 1));
+  brush(g, quad([x, yBase - h * 0.65], [x + 42 * s, yBase - h * 0.82], [x + 72 * s, yBase - h * 0.74]), 8 * s, 3 * s, 0.85, INK2, clamp((frac - 0.4) / 0.6, 0, 1));
+  const canF = clamp((frac - 0.55) / 0.45, 0, 1);
+  if (canF > 0) {
+    for (let k = 0; k < 7; k++) {
+      const cx = x + (rnd() - 0.5) * 150 * s;
+      const cy = yBase - h - 20 * s + (rnd() - 0.5) * 70 * s;
+      blot(g, cx, cy, (34 + rnd() * 30) * s * canF, 0.5 * canF, INK2);
+    }
+    blot(g, x, yBase - h - 10 * s, 70 * s * canF, 0.55 * canF, INK);
+  }
+}
+/* Sulur merambat: sapuan melengkung yang memanjat dari retakan,
+   dengan daun-daun kecil (noda) di sepanjang jalurnya. Inilah
+   benang merah yang berubah wujud: jalur peziarah menjadi sulur. */
+function vine(g, pts, frac, seed, alpha) {
+  if (frac <= 0) return;
+  alpha = alpha === undefined ? 0.85 : alpha;
+  brush(g, pts, 7, 3, alpha, INK2, frac);
+  const rnd = mulberry32(seed);
+  const n = pts.length;
+  const m = Math.max(2, Math.floor(n * clamp(frac, 0, 1)));
+  for (let i = 2; i < m; i += 3) {
+    const p = pts[i];
+    const lx = p[0] + (rnd() - 0.5) * 30;
+    const ly = p[1] + (rnd() - 0.5) * 18;
+    blot(g, lx, ly, 6 + rnd() * 7, 0.7 * alpha, INK2);
+  }
+}
+
+/* --- Adegan 9: SEPI 50-56: peziarah terakhir pergi, candi sendiri --- */
+function drawSepi(g, lt) {
+  const p = lt / 6;
+  mist(g, 0, 300, W, 260, 0.55);
+  mist(g, 0, 640, W, 200, 0.45);
+  ground(g, 905, 0.9);
+  /* candi berdiri sendiri dalam kabut, sedikit pudar */
+  const savedMul = alphaMul; alphaMul = savedMul * 0.85;
+  temple(g, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+  alphaMul = savedMul;
+  /* benang merah: jalur tangga zigzag yang sama dari Babak 2, kini
+     kosong dan memudar seiring adegan (sepi yang bertahap, bukan
+     sekali runtuh) */
+  const steps = [
+    [180, 900], [260, 866], [260, 838], [350, 838], [350, 810], [440, 810],
+    [440, 784], [530, 784], [530, 758], [620, 758], [620, 732], [710, 732],
+    [710, 706], [800, 706], [800, 680], [880, 680], [880, 654], [930, 654],
+    [930, 628], [960, 628]
+  ];
+  const segPts = [];
+  for (let i = 0; i < steps.length - 1; i++) {
+    const seg = line(steps[i], steps[i + 1], 4);
+    for (const pt of seg) segPts.push(pt);
+  }
+  const fade = 1 - seg(lt, 0, 5, easeInOut);
+  brush(g, segPts, 6, 12, 0.5 * fade, INK, 1);
+  /* peziarah terakhir: menuruni tangga yang sama, berjalan menjauh
+     ke kiri bawah, makin kecil dan makin samar */
+  const q = 1 - easeInOut(lt / 6);
+  const pos = pathPoint(steps, q);
+  const s = 0.65 + (1 - q) * 0.3;
+  const walkA = 0.9 * (1 - seg(lt, 3.5, 2.5));
+  pilgrim(g, pos[0], pos[1], s, walkA, 0.5, lt);
+  /* cahaya meredup pelan */
+  darkWash(g, 0.10 + 0.08 * p);
+  eraLabel(g, "ABAD KE-14", seg(lt, 0.3, 0.5) * 0.9);
+}
+
+/* --- Adegan 10: HUJAN ABU 56-62: abu vulkanik menutupi candi --- */
+function drawAbu(g, lt) {
+  const p = lt / 6;
+  mist(g, 0, 300, W, 260, 0.4);
+  ground(g, 905, 0.8);
+  /* siluet gunung berapi jauh di kejauhan kanan (Merapi): sugestif,
+     rendah, tidak dominan; asap mengepul dari puncaknya */
+  const vx = 1700, vy = 905;
+  brush(g, quad([vx - 190, vy], [vx, vy - 150], [vx + 190, vy]), 30, 10, 0.5, INK2, seg(lt, 0, 1));
+  blot(g, vx, vy - 170, 60, 0.3, INK2);
+  blot(g, vx + 20, vy - 210, 40, 0.25, INK3);
+  /* candi tertutup abu: makin pudar, garis melembut */
+  const savedMul = alphaMul; alphaMul = savedMul * (0.7 - 0.25 * p);
+  temple(g, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+  alphaMul = savedMul;
+  /* abu menutupi teras lapis demi lapis: sapuan kelabu di atas tiap
+     tingkat, tumbuh dari bawah */
+  const ashCover = seg(lt, 1, 4);
+  if (ashCover > 0) {
+    for (let i = 0; i < 6; i++) {
+      const w = 1400 - i * 90;
+      const yTop = 860 - (i + 1) * 28;
+      g.save();
+      g.globalAlpha = 0.35 * ashCover * alphaMul;
+      g.fillStyle = PAPER;
+      g.fillRect(960 - w / 2, yTop - 2, w, 10);
+      g.restore();
+    }
+  }
+  /* hujan abu jatuh dipercepat gravitasi */
+  ashFall(g, lt, 110, 401, 0.9);
+  /* abu menumpuk di tanah */
+  dryBrush(g, line([150, 920], [1750, 915]), 8, 0.3 * p, INK3, 411);
+  /* langit menggelap */
+  darkWash(g, 0.18 + 0.15 * p);
+  eraLabel(g, "ABU VULKANIK", seg(lt, 0.3, 0.5) * 0.9);
+}
+
+/* --- Adegan 11: HUTAN TUMBUH 62-68: hutan menutupi candi --- */
+function drawHutan(g, lt) {
+  const p = lt / 6;
+  mist(g, 0, 300, W, 260, 0.5);
+  ground(g, 905, 0.7);
+  /* candi makin tersembunyi: sangat pudar di balik tumbuhan */
+  const savedMul = alphaMul; alphaMul = savedMul * 0.4;
+  temple(g, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+  alphaMul = savedMul;
+  /* benang merah berubah menjadi sulur: merambat dari retakan alas
+     naik menutupi teras, masuk bertahap dari tiga arah */
+  vine(g, cubic([300, 900], [500, 700], [700, 640], [900, 600]), seg(lt, 0, 3, easeInOut), 501, 0.8);
+  vine(g, cubic([1650, 900], [1450, 720], [1250, 660], [1050, 610]), seg(lt, 0.8, 3, easeInOut), 502, 0.8);
+  vine(g, cubic([960, 905], [940, 760], [960, 680], [955, 620]), seg(lt, 1.6, 3, easeInOut), 503, 0.75);
+  /* pohon tumbuh menutupi stupa satu demi satu (stagger 0,6 dtk):
+     batang "mendarat" dengan easeOutBack, tajuk mekar sesudahnya */
+  tree(g, 420, 905, 380, 1.0, seg(lt, 0, 1.2, EASE_BACK), 511);
+  tree(g, 1500, 905, 420, 1.1, seg(lt, 0.6, 1.2, EASE_BACK), 512);
+  tree(g, 700, 880, 300, 0.9, seg(lt, 1.2, 1.2, EASE_BACK), 513);
+  tree(g, 1240, 880, 330, 0.95, seg(lt, 1.8, 1.2, EASE_BACK), 514);
+  /* pohon terakhir di tengah: tajuknya menutupi stupa induk */
+  tree(g, 960, 870, 480, 1.2, seg(lt, 2.4, 1.4, EASE_BACK), 515);
+  darkWash(g, 0.28 + 0.08 * p);
+  eraLabel(g, "HUTAN", seg(lt, 0.3, 0.5) * 0.9);
+}
+
+/* --- Adegan 12: TERLUPAKAN 68-75: hanya gundukan samar di bawah hutan --- */
+function drawTerlupakan(g, lt) {
+  const p = lt / 7;
+  mist(g, 0, 280, W, 300, 0.6);
+  mist(g, 0, 650, W, 220, 0.5);
+  /* gundukan samar: hanya lengkung rendah tempat candi pernah berdiri */
+  brush(g, cubic([500, 905], [750, 820], [1150, 820], [1420, 905]), 16, 8, 0.55, INK2, seg(lt, 0, 1.5));
+  brush(g, cubic([620, 905], [820, 850], [1100, 850], [1300, 905]), 10, 5, 0.4, INK3, seg(lt, 0.5, 1.5));
+  /* bayangan stupa induk di balik tajuk: sangat samar */
+  g.save();
+  g.globalAlpha = 0.14 * alphaMul;
+  g.fillStyle = INK2;
+  g.beginPath();
+  g.arc(960, 640, 90, Math.PI, 0);
+  g.fill();
+  g.restore();
+  brush(g, line([960, 550], [960, 470]), 10, 2, 0.12, INK2, seg(lt, 0, 2));
+  /* hutan gelap menutupi segalanya: siluet pohon di depan */
+  tree(g, 300, 910, 420, 1.1, 1, 521);
+  tree(g, 1620, 910, 460, 1.15, 1, 522);
+  tree(g, 560, 905, 340, 0.9, 1, 523);
+  tree(g, 1380, 905, 360, 0.95, 1, 524);
+  /* gubuk desa kecil di kaki gundukan + asap tipis: warga setempat
+     tahu ada bangunan besar di bawah gundukan itu; yang "lupa"
+     adalah dunia luar */
+  const hutA = 0.6 * seg(lt, 1.5, 1.5);
+  if (hutA > 0) {
+    brush(g, line([300, 880], [360, 880]), 8, 5, hutA);
+    brush(g, line([300, 880], [300, 840]), 7, 4, hutA);
+    brush(g, line([360, 880], [360, 840]), 7, 4, hutA);
+    brush(g, quad([296, 842], [330, 812], [364, 842]), 10, 5, hutA);
+    blot(g, 352, 790 - Math.sin(lt * 0.7) * 6, 26, 0.25 * hutA, INK3);
+    blot(g, 360, 750 - Math.sin(lt * 0.7 + 1) * 6, 18, 0.2 * hutA, INK3);
+  }
+  /* sapuan kuas terakhir: memudar hingga nyaris hilang */
+  brush(g, cubic([700, 880], [900, 860], [1100, 870], [1250, 850]), 8, 3, 0.12 * (1 - p), INK2, seg(lt, 0, 2));
+  /* hening dan gelap, menyiapkan Tahap 4 */
+  darkWash(g, 0.35 + 0.12 * p);
+  eraLabel(g, "TERLUPAKAN", seg(lt, 0.3, 0.5) * 0.85);
+}
+
 /* ---------- adegan + kamera + transisi ---------- */
 /* Data-driven: tambah babak = tambah entri di sini. TOTAL mengikuti
    adegan terakhir. */
@@ -1045,7 +1261,15 @@ const SCENES = [
   { a: 31, b: 37, draw: drawRelief, cam: { s0: 1.0, s1: 1.07, x0: 0, x1: 0, y0: 0, y1: 0 } },
   { a: 37, b: 44, draw: drawStupa, cam: { s0: 1.05, s1: 1.0, x0: 0, x1: 0, y0: 8, y1: 0 } },
   /* puncak: zoom-out paling lembut (easeOutQuart), hening */
-  { a: 44, b: 50, draw: drawPuncak, cam: { s0: 1.08, s1: 1.0, x0: 0, x1: 0, y0: 10, y1: 0, ease: easeOutQuart } }
+  { a: 44, b: 50, draw: drawPuncak, cam: { s0: 1.08, s1: 1.0, x0: 0, x1: 0, y0: 10, y1: 0, ease: easeOutQuart } },
+  /* Babak 3 TERLUPAKAN: kamera lambat dan berat, makin gelap.
+     Sepi: push-in pelan ke candi yang sendiri. Abu: tarik mundur
+     pelan saat langit menggelap. Hutan: push-in ke tumbuhan yang
+     tumbuh. Terlupakan: zoom-out paling pelan (easeOutQuart), hening. */
+  { a: 50, b: 56, draw: drawSepi, cam: { s0: 1.03, s1: 1.06, x0: 0, x1: -20, y0: 0, y1: 0 } },
+  { a: 56, b: 62, draw: drawAbu, cam: { s0: 1.04, s1: 1.0, x0: 0, x1: 0, y0: 5, y1: 0 } },
+  { a: 62, b: 68, draw: drawHutan, cam: { s0: 1.0, s1: 1.05, x0: 0, x1: 0, y0: 10, y1: 0 } },
+  { a: 68, b: 75, draw: drawTerlupakan, cam: { s0: 1.06, s1: 1.0, x0: 0, x1: 0, y0: 8, y1: 0, ease: easeOutQuart } }
 ];
 function sceneIndex(t) {
   for (let i = 0; i < SCENES.length; i++) if (t < SCENES[i].b) return i;
@@ -1069,7 +1293,8 @@ function applyCamera(i, lt) {
   ctx.translate(-W / 2 + x, -H / 2 + y);
 }
 /* clip transisi: blot ganjil (1, 5), wipe kuas kering (3, 7; 7 terbalik),
-   bleed genap (2, 4, 6) ditangani di render(). */
+   bleed genap (2, 4, 6) ditangani di render(). Babak 3 (8-11) semuanya
+   bleed: semuanya larut ke dalam kabut dan gelap, sesuai suasana. */
 function transitionClip(i, p) {
   if (i === 1 || i === 5) {
     /* blot: lingkaran-lingkaran membesar dari titik fokus adegan lama */
@@ -1121,7 +1346,7 @@ function render(t) {
     /* Transisi dengan easing: mulai dan berhenti perlahan, bukan
        potongan kasar. Gerak dikurangi: semua transisi jadi crossfade. */
     const p = REDUCED ? lt / 0.5 : easeInOut(lt / 0.5);
-    if (REDUCED || i === 2 || i === 4 || i === 6) {
+    if (REDUCED || i === 2 || i === 4 || i === 6 || i >= 8) {
       /* bleed: adegan lama memudar, adegan baru muncul */
       alphaMul = 1 - p;
       SCENES[i - 1].draw(ctx, SCENES[i - 1].b - SCENES[i - 1].a);
