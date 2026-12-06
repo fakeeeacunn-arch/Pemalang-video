@@ -11,6 +11,8 @@
   const $=id=>document.getElementById(id);
   const ui={era:$('eraLabel'),build:$('buildLabel'),caption:$('caption'),eyebrow:$('eyebrow'),main:$('mainText'),sub:$('subText'),boss:$('bossUI'),bossTitle:$('bossTitle'),bossBar:$('bossBar'),terminal:$('terminal'),terminalText:$('terminalText'),terminalText2:$('terminalText2'),ach:$('achievement'),achName:$('achievementName'),achDesc:$('achievementDesc'),start:$('startScreen'),subtitle:$('subtitle'),narasiOff:$('narasiOff'),audioToggle:$('audioToggle'),audioToggleLabel:$('audioToggleLabel'),loopFade:$('loopFade')};
   let running=false,startAt=0,elapsed=0,last=0,shake=0,flash=0,mute=true,audioCtx=null,osc=null;
+  let impact=0,frameDt=1/60,lastShakeWin=-1,dbgZoom=1,dbgMainScale=1;
+  const parts=[];let lastBurstScene=-1;
   // Posisi belangkas antar frame (untuk glide antar adegan) + adegan
   // terakhir yang caption-nya sudah dianimasikan masuk.
   let crabPos={x:540,y:1620},glide={scene:-1,from:null};
@@ -19,6 +21,16 @@
   function smooth(k){k=Math.max(0,Math.min(1,k));return k*k*(3-2*k);}
   function easeOut(k){k=Math.max(0,Math.min(1,k));return 1-(1-k)*(1-k);}
   function easeInOut(k){k=Math.max(0,Math.min(1,k));return k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;}
+  function easeOutBack(k){k=Math.max(0,Math.min(1,k));const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(k-1,3)+c1*Math.pow(k-1,2);}
+  // Sorotan kata kunci subtitle TikTok: angka waktu emas, "belangkas" cyan,
+  // "dinosaurus" merah muda — dibungkus span saat setText (tetap 2 baris).
+  function highlightSubtitle(teks){
+    const esc=teks.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return esc
+      .replace(/445 juta tahun/g,'<span style="color:#ffd66e;font-weight:700">445 juta tahun</span>')
+      .replace(/belangkas/gi,function(m){return '<span style="color:#61f3e4;font-weight:700">'+m+'</span>';})
+      .replace(/dinosaurus/gi,function(m){return '<span style="color:#ff9db0;font-weight:700">'+m+'</span>';});
+  }
   function hexRgb(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
   function mixHex(a,b,k){const A=hexRgb(a),B=hexRgb(b);return `rgb(${Math.round(A[0]+(B[0]-A[0])*k)},${Math.round(A[1]+(B[1]-A[1])*k)},${Math.round(A[2]+(B[2]-A[2])*k)})`;}
   // Palet latar per era (dipindah ke luar background() supaya bisa di-lerp).
@@ -99,16 +111,31 @@
   function pixelText(t,x,y,size=18,color=colors.cyan,align='left'){
     ctx.save();ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=color;ctx.font=`${size}px "Press Start 2P", monospace`;ctx.shadowColor='#000';ctx.shadowBlur=5;ctx.fillText(t,x,y);ctx.restore();
   }
-  function stars(t,amount=70){
+  function stars(t,amount=70,px=0){
     const loopTime=t%TOTAL_DURATION;
-    ctx.save();for(let i=0;i<amount;i++){let x=(i*197+Math.floor(loopTime*8)*(i%7+1))%W,y=(i*331)%H;rect(x,y,4+(i%3)*2,4+(i%3)*2,i%4===0?'#61f3e488':'#d8eaff55');}ctx.restore();
+    ctx.save();for(let i=0;i<amount;i++){let x=(((i*197+Math.floor(loopTime*8)*(i%7+1)-px)%W)+W)%W,y=(i*331)%H;rect(x,y,4+(i%3)*2,4+(i%3)*2,i%4===0?'#61f3e488':'#d8eaff55');}ctx.restore();
   }
-  function background(era,t,pal,decorFade){
+  // Partikel melayang pelan (debu bintang) — latar terasa hidup, naik perlahan.
+  function motes(t,px=0){
+    ctx.save();
+    for(let i=0;i<26;i++){
+      const seed=i*137.5;
+      const x=(((seed*1.7+Math.sin(t*0.25+i)*24-px*0.6)%W)+W)%W;
+      const y=(((seed*2.3-t*14)%H)+H)%H;
+      const a=0.10+0.12*(0.5+0.5*Math.sin(t*1.5+i*2.1));
+      ctx.globalAlpha=a;ctx.fillStyle=i%3===0?'#ffd66e':i%3===1?'#61f3e4':'#f1f6ff';
+      ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=8;
+      ctx.beginPath();ctx.arc(x,y,2.5+(i%3),0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+  function background(era,t,pal,decorFade,px){
     const p=pal||PALETTES[era]||PALETTES.now,g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,p[0]);g.addColorStop(1,p[1]);rect(0,0,W,H,g);
-    stars(t,era==='now'?38:72);
+    stars(t,era==='now'?38:72,px||0);
+    motes(t,px||0);
     // Horizon dan tekstur pixel memberi perbedaan era tanpa mengganti sprite.
     const horizon=1420;
-    for(let i=0;i<18;i++){let x=(i*83+Math.floor(t*12))%W;rect(x,horizon+(i%4)*28,45,10,'#8bd7ce18');}
+    for(let i=0;i<18;i++){let x=(((i*83+Math.floor(t*12)-(px||0)*0.5)%W)+W)%W;rect(x,horizon+(i%4)*28,45,10,'#8bd7ce18');}
     // Dekorasi khas era memudar masuk/keluar bersama segmen eranya.
     const df=decorFade==null?1:decorFade;
     if(df>0){
@@ -204,6 +231,29 @@
     // Luncuran panel digerakkan JavaScript (bukan CSS): slide + fade 0,5 dtk
     // berdasarkan waktu-dalam-adegan, dihitung tiap frame di loop rAF.
     const pk=easeOut(Math.min(1,Math.max(0,(t-s.a)/0.5)));
+    // Tipografi kinetik (JS, bukan CSS): kata kunci caption pop scale +
+    // bounce; hook (adegan 0) masuk lebih dramatis: scale besar + goyang.
+    const si=scenes.indexOf(s),local=t-s.a;
+    let mainScale,mainRot=0;
+    if(si===0){
+      const hk=Math.min(1,Math.max(0,local/0.8));
+      mainScale=1.35-0.35*easeOutBack(hk);
+      mainRot=Math.sin(local*18)*0.025*(1-hk);
+    }else{
+      const popK=Math.min(1,Math.max(0,local/0.45));
+      mainScale=1.15-0.15*easeOutBack(popK);
+    }
+    dbgMainScale=mainScale;
+    ui.main.style.transform='scale('+mainScale.toFixed(3)+') rotate('+mainRot.toFixed(4)+'rad)';
+    ui.main.style.transformOrigin='left center';
+    // Nama achievement ikut pop saat popup muncul.
+    if(s.achievement){
+      const ak=Math.min(1,Math.max(0,local/0.4));
+      ui.achName.style.transform='scale('+(1.12-0.12*easeOutBack(ak)).toFixed(3)+')';
+      ui.achName.style.transformOrigin='left center';
+    }
+    // Ledakan partikel perayaan saat popup achievement muncul (sekali per adegan).
+    if(s.achievement&&si!==lastBurstScene){lastBurstScene=si;spawnBurst(crabPos.x,crabPos.y);}
     for(const el of [ui.caption,ui.terminal,ui.ach,ui.boss]){
       el.style.opacity=pk.toFixed(3);
       el.style.transform='translateY('+((1-pk)*30).toFixed(1)+'px)';
@@ -303,6 +353,24 @@
     }
     ctx.restore();
   }
+  // Partikel perayaan: ledakan bintang/percikan saat achievement muncul.
+  function spawnBurst(x,y){
+    for(let i=0;i<26;i++){
+      const a=Math.random()*Math.PI*2,sp=120+Math.random()*320;
+      parts.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-120,life:0,ttl:0.7+Math.random()*0.4,size:4+Math.random()*7,rot:Math.random()*Math.PI,c:['#ffd66e','#61f3e4','#f1f6ff'][i%3]});
+    }
+  }
+  function drawParts(dt){
+    for(let i=parts.length-1;i>=0;i--){
+      const p=parts[i];p.life+=dt;
+      if(p.life>=p.ttl){parts.splice(i,1);continue;}
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=140*dt;p.vx*=0.98;
+      ctx.save();ctx.globalAlpha=Math.max(0,1-p.life/p.ttl);
+      ctx.translate(p.x,p.y);ctx.rotate(p.rot+p.life*3);
+      ctx.fillStyle=p.c;ctx.shadowColor=p.c;ctx.shadowBlur=10;
+      ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size);ctx.restore();
+    }
+  }
   function drawWorld(t,s){
     const era=s.era,idx=scenes.indexOf(s);
     const seg=eraSegAt(t),segIdx=eraSegs.indexOf(seg);
@@ -315,7 +383,9 @@
       pal=[mixHex(prev[0],pal[0],k),mixHex(prev[1],pal[1],k)];
     }
     const decorFade=Math.min(1,(t-seg.a)/0.8)*Math.min(1,(seg.b-t)/0.8);
-    background(era,t,pal,decorFade);
+    // Parallax halus: latar bergeser sedikit mengikuti gerakan belangkas.
+    const px=(crabPos.x-540)*0.06;
+    background(era,t,pal,decorFade,px);
     // Asteroid (kapur) dengan fade masuk/keluar.
     if(era==='kapur'&&t>=58&&t<66){
       const af=Math.min(1,(t-58)/0.5)*Math.min(1,(66-t)/0.5);
@@ -370,6 +440,8 @@
     ctx.save();ctx.translate(cx,cy);ctx.rotate(tilt);
     drawHorseshoe(0,0,1.45,true,{leg:t*beh.legFreq,legAmp:beh.legAmp,telson:Math.sin(t*2.2)*beh.telsonAmp,glow:beh.glow});
     ctx.restore();
+    // Partikel perayaan (achievement): update + gambar di atas belangkas.
+    drawParts(frameDt);
     pixelText('STILL ONLINE',540,1580,19,colors.cyan,'center');
     if(era==='perm'||era==='kapur'){
       const p=(t%1.2);ctx.save();ctx.globalAlpha=Math.max(0,1-p);rect(0,0,W,H,'#fff');ctx.restore();
@@ -385,13 +457,20 @@
       pixelText('KEEP THE BEACHES ALIVE',540,1515,15,colors.gold,'center');
     }
   }
+  // Jendela goyang boss (dipakai render + tick untuk impact flash).
+  const shakeWindows=[[33.5,34.5,14],[38,39,14],[58.5,59.5,14],[62,63,14],[107.5,108.5,8],[113,114,8]];
   function render(t){
     const s=sceneAt(t);
     let jx=0,jy=0;
     // 2 ledakan goyang ~1 dtk di tiap adegan boss: dekat awal + tengah adegan.
-    const shakeWindows=[[33.5,34.5,14],[38,39,14],[58.5,59.5,14],[62,63,14],[107.5,108.5,8],[113,114,8]];
-    for(const w of shakeWindows){ if(t>=w[0]&&t<w[1]){ jx=(Math.random()-.5)*w[2];jy=(Math.random()-.5)*w[2];break; } }
-    ctx.save();ctx.translate(jx,jy);drawWorld(t,s);ctx.restore();
+    // Awal jendela: goyang 80% lebih kuat + impact flash (pukulan visual).
+    for(const w of shakeWindows){ if(t>=w[0]&&t<w[1]){ const boost=1+0.8*Math.max(0,1-(t-w[0])/0.3); jx=(Math.random()-.5)*w[2]*boost;jy=(Math.random()-.5)*w[2]*boost;break; } }
+    // Zoom pulse halus tiap pergantian adegan: scale 1,0->1,04->1,0 selama 0,4 dtk.
+    const zl=Math.min(1,Math.max(0,(t-s.a)/0.4));
+    const zoom=1+0.04*Math.sin(zl*Math.PI);
+    dbgZoom=zoom;
+    ctx.save();ctx.translate(540+jx,960+jy);ctx.scale(zoom,zoom);ctx.translate(-540,-960);drawWorld(t,s);ctx.restore();
+    if(impact>0){ctx.save();ctx.globalAlpha=impact;rect(0,0,W,H,'#fff');ctx.globalAlpha=impact*0.35;rect(0,0,W,H,'#ff5c78');ctx.restore();impact=Math.max(0,impact-.05);}
     if(flash>0){ctx.save();ctx.globalAlpha=flash;rect(0,0,W,H,'#d9fff8');ctx.restore();flash=Math.max(0,flash-.09);}
     // Vignette dan garis scanline menjaga rasa arcade tanpa mengganggu teks.
     const vg=ctx.createRadialGradient(540,850,400,540,850,1200);vg.addColorStop(0,'#0000');vg.addColorStop(1,'#0009');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
@@ -430,7 +509,7 @@
   }
   function updateSubtitle(teks){
     if (!teks){ ui.subtitle.style.display = 'none'; return; }
-    ui.subtitle.textContent = teks;
+    ui.subtitle.innerHTML = highlightSubtitle(teks);
     ui.subtitle.style.display = 'block';
   }
   function toggleNarasi(){
@@ -445,6 +524,11 @@
     if(!running)return;
     if(!last)last=now;
     const previous=elapsed;elapsed=((now-startAt)/1000*speed)%TOTAL_DURATION;
+    frameDt=Math.min(0.05,Math.max(0.001,elapsed>=previous?elapsed-previous:(TOTAL_DURATION-previous)+elapsed));
+    // Impact flash saat memasuki jendela goyang boss (pukulan serangan).
+    const wIdx=shakeWindows.findIndex(w=>elapsed>=w[0]&&elapsed<w[1]);
+    if(wIdx>=0&&lastShakeWin!==wIdx)impact=0.55;
+    lastShakeWin=wIdx;
     // Flash pixel tiap 2 detik, tapi tidak menutupi transisi: dilewati bila
     // adegan baru saja berganti atau akan berganti (<0,6 detik).
     if(Math.floor(elapsed/2)!==Math.floor(previous/2)){
@@ -457,7 +541,7 @@
   function start(t){
     if(running)return;
     running=true;ui.start.style.display='none';
-    narAktifId=null; // supaya narasi adegan pertama terpicu lagi
+    narAktifId=null;lastBurstScene=-1; // supaya narasi adegan pertama terpicu lagi
     startAt=performance.now()-((t||0)/speed)*1000;
     elapsed=t||0;last=0;flash=.7;
     requestAnimationFrame(tick);
@@ -466,7 +550,7 @@
   // Keyboard: R restart (ke layar awal + narasi berhenti),
   // M toggle suara narator, C musik chiptune (opsional, mati default).
   function restart(){
-    running=false;elapsed=0;last=0;narAktifId=null;
+    running=false;elapsed=0;last=0;narAktifId=null;lastBurstScene=-1;
     hentikanNarasi();updateSubtitle('');
     ui.start.style.display='flex';ui.caption.style.display='flex';ui.boss.style.display='none';ui.terminal.style.display='none';ui.ach.style.display='none';
     stage.style.setProperty('--loop-fade',0);
@@ -495,6 +579,10 @@
     get playing(){ return running; },
     get scene(){ return running ? sceneAt(elapsed).era : 'start'; },
     get crab(){ return { x: Math.round(crabPos.x), y: Math.round(crabPos.y) }; },
+    get zoom(){ return +dbgZoom.toFixed(3); },
+    get mainScale(){ return +dbgMainScale.toFixed(3); },
+    get parts(){ return parts.length; },
+    get impact(){ return +impact.toFixed(2); },
     get narasi(){ return { aktif: narasiAktif, klip: Object.keys(narasiAudio).length, grup: narAktifId }; }
   };
   // Render poster frame before the user taps MULAI.
