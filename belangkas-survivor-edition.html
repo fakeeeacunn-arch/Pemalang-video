@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080d18">
 <title>BELANGKAS: Survivor Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Barlow+Condensed:wght@500;600;700;800;900&display=swap">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Barlow+Condensed:wght@500;600;700;800;900&display=swap');
   :root{
     --ink:#080d18; --panel:#101a2b; --panel2:#15243a; --cyan:#61f3e4;
     --blue:#75a9ff; --gold:#ffd66e; --red:#ff5c78; --white:#f1f6ff;
@@ -20,8 +22,7 @@
   .stage{position:relative;width:min(100vw,56.25vh);height:min(100vh,177.7778vw);aspect-ratio:9/16;background:var(--ink);overflow:hidden;box-shadow:0 0 0 2px #26344b,0 20px 80px #000b;--unit:calc(min(100vw,56.25vh) / 1080);container-type:inline-size}
   canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
   .screen-ui{position:absolute;inset:0;pointer-events:none}
-  .topline{position:absolute;top:10.5%;left:8%;right:20%;display:flex;justify-content:space-between;align-items:center;font:clamp(7px,1.1vw,11px) var(--pixel);color:var(--cyan);letter-spacing:.05em;text-shadow:0 0 12px #61f3e477}
-  .topline span:last-child{color:var(--gold)}
+  .topline{position:absolute;top:10.5%;left:8%;right:20%;display:flex;justify-content:space-between;align-items:center;font:clamp(7px,1.1vw,11px) var(--pixel);color:var(--cyan);letter-spacing:.05em}
   .caption{position:absolute;left:8%;right:20%;top:17%;min-height:12%;display:flex;flex-direction:column;justify-content:center}
   .caption .eyebrow{font:clamp(7px,1.05vw,11px) var(--pixel);color:var(--gold);margin-bottom:12px;line-height:1.8}
   .caption .main{font:900 clamp(30px,6.3vw,72px)/.92 var(--display);letter-spacing:-.02em;text-transform:uppercase;text-wrap:balance;text-shadow:4px 4px 0 #000,0 0 24px #61f3e455}
@@ -40,25 +41,30 @@
   .achieve .name{font:800 clamp(20px,3.4vw,36px)/.95 var(--display);color:white;text-transform:uppercase}
   .achieve .desc{font:600 clamp(13px,2vw,21px)/1.1 var(--display);color:#b8c9e2;margin-top:6px}
   /* Luncuran panel (caption/terminal/achievement/boss) digerakkan JavaScript
-     dari loop rAF (belangkas.js) — CSS di sini hanya styling statis. */
+     dari loop rAF (belangkas.js): CSS di sini hanya styling statis. */
   /* Bar subtitle DOM (dari proyek kami, tapi sebagai elemen DOM): di bawah
      terminal/achieve, di atas garis aman bawah 22%. Maks 2 baris. */
-  .subtitle{position:absolute;left:8%;right:20%;bottom:22.5%;background:rgba(0,0,0,.55);border:2px solid rgba(232,246,255,.35);border-radius:calc(6*var(--unit));padding:calc(10*var(--unit)) calc(14*var(--unit));font:calc(17*var(--unit)) monospace;color:#fff;text-align:center;line-height:1.35;display:none}
+  .subtitle{position:absolute;left:8%;right:20%;bottom:22.5%;background:rgba(0,0,0,.78);border:2px solid rgba(232,246,255,.35);border-radius:calc(6*var(--unit));padding:calc(10*var(--unit)) calc(14*var(--unit));font:calc(17*var(--unit)) monospace;color:#fff;text-align:center;line-height:1.35;display:none}
   /* Indikator kecil saat suara narator dimatikan. */
   .narasi-off{position:absolute;bottom:26.5%;right:8%;font:8px var(--pixel);color:var(--red);display:none;text-shadow:2px 2px #000}
   /* Fade hitam untuk loop mulus (dari file 1). */
   .loop-fade{position:absolute;inset:0;background:#05050f;pointer-events:none;z-index:9;opacity:var(--loop-fade,0)}
   /* Tombol audio terlihat (desain dari file 1, .audio-toggle). */
-  .audio-toggle{position:absolute;top:14%;right:17%;pointer-events:auto;z-index:100;background:rgba(97,243,228,.14);border:calc(2*var(--unit)) solid rgba(97,243,228,.7);color:var(--cyan);font:calc(11*var(--unit)) var(--pixel);padding:calc(9*var(--unit)) calc(13*var(--unit));cursor:pointer;letter-spacing:.05em;border-radius:calc(4*var(--unit));-webkit-tap-highlight-color:transparent}
-  .audio-toggle:hover,.audio-toggle:focus{background:rgba(97,243,228,.28);outline:none}
-  .audio-toggle:active{transform:scale(.96)}
+  .audio-toggle,.pause-toggle{position:absolute;right:17%;pointer-events:auto;z-index:100;background:rgba(97,243,228,.14);border:calc(2*var(--unit)) solid rgba(97,243,228,.7);color:var(--cyan);font:calc(11*var(--unit)) var(--pixel);padding:calc(15*var(--unit)) calc(16*var(--unit));cursor:pointer;letter-spacing:.05em;border-radius:calc(4*var(--unit));-webkit-tap-highlight-color:transparent}
+  .audio-toggle{top:14%}
+  .pause-toggle{top:calc(14% + 60*var(--unit))}
+  .audio-toggle:hover,.pause-toggle:hover{background:rgba(97,243,228,.28)}
+  .audio-toggle:focus-visible,.pause-toggle:focus-visible{outline:calc(2*var(--unit)) solid var(--gold);outline-offset:calc(2*var(--unit))}
+  .audio-toggle:active,.pause-toggle:active{transform:scale(.96)}
   .audio-toggle.muted{background:rgba(255,214,110,.22);border-color:var(--gold);color:var(--gold)}
+  .pause-toggle.paused{background:rgba(255,214,110,.22);border-color:var(--gold);color:var(--gold)}
   .start-screen{position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:22px;background:radial-gradient(ellipse at 50% 42%,#1a3650 0%,#0a1424 42%,#070b14 78%)}
   .start-screen .tiny{font:9px var(--pixel);color:var(--cyan);letter-spacing:.12em}
   .start-screen h1{margin:0;text-align:center;font:900 clamp(48px,10vw,100px)/.8 var(--display);letter-spacing:-.04em;text-shadow:5px 5px 0 #174d5b,9px 9px 0 #02050b}
   .start-screen h1 small{display:block;font:9px/2 var(--pixel);letter-spacing:.04em;color:var(--gold);margin-top:20px}
   .start-screen button{pointer-events:auto;border:0;background:var(--cyan);color:#07111c;padding:17px 40px;font:10px var(--pixel);box-shadow:6px 6px 0 #247f82;cursor:pointer}
   .start-screen button:active{transform:translate(3px,3px);box-shadow:3px 3px 0 #247f82}
+  .start-screen button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   .start-screen .hint{font:8px var(--pixel);color:#8296b2;text-align:center;line-height:2}
   .mute-hint{position:absolute;bottom:9%;left:8%;font:8px var(--pixel);color:#73849f}
   @media (min-width:700px){
@@ -68,14 +74,14 @@
 </style>
 </head>
 <body>
-<div class="stage" id="stage">
+<main class="stage" id="stage">
   <canvas id="game" width="1080" height="1920" aria-label="Animasi sejarah belangkas"></canvas>
   <div class="screen-ui">
-    <div class="topline"><span id="eraLabel">SURVIVAL LOG // 445 MYA</span><span id="buildLabel">BUILD 0.0.1</span></div>
+    <div class="topline"><span id="eraLabel">SURVIVAL LOG // 445 MYA</span><span id="timeLabel">T+00:00</span></div>
     <div class="caption" id="caption"><div class="eyebrow" id="eyebrow"></div><div class="main" id="mainText"></div><div class="sub" id="subText"></div></div>
     <div class="boss-ui" id="bossUI"><div class="boss-title" id="bossTitle"></div><div class="bar"><i id="bossBar"></i></div><div class="bar-note">HP: KEHIDUPAN DI BUMI</div></div>
     <div class="terminal" id="terminal"><div class="label">/// SYSTEM TERMINAL</div><div class="line" id="terminalText"></div><div class="line2" id="terminalText2"></div></div>
-    <div class="achieve" id="achievement"><div class="tag">✦ ACHIEVEMENT UNLOCKED</div><div class="name" id="achievementName"></div><div class="desc" id="achievementDesc"></div></div>
+    <div class="achieve" id="achievement"><div class="tag">ACHIEVEMENT UNLOCKED</div><div class="name" id="achievementName"></div><div class="desc" id="achievementDesc"></div></div>
     <div class="subtitle" id="subtitle"></div>
     <div class="narasi-off" id="narasiOff">SUARA MATI (M)</div>
   </div>
@@ -85,10 +91,23 @@
     <h1>BELANGKAS<small>SURVIVOR EDITION</small></h1>
     <button id="startBtn">MULAI</button>
     <div class="hint">TAP UNTUK MEMULAI REKAMAN<br>NO PATCH. NO DRAMA. STILL ONLINE.</div>
-    <div class="mute-hint">M: SUARA NARATOR · C: MUSIK · R: ULANGI</div>
+    <div class="mute-hint">M: SUARA NARATOR · C: MUSIK · R: ULANGI · P: JEDA</div>
   </div>
   <button class="audio-toggle" id="audioToggle" type="button"><span id="audioToggleLabel">SUARA: ON</span></button>
-</div>
+  <button class="pause-toggle" id="pauseToggle" type="button"><span id="pauseToggleLabel">JEDA</span></button>
+</main>
 <script src="belangkas.js"></script>
+<script>
+// Status galat: bila belangkas.js gagal dimuat, tombol MULAI tidak bisa jalan.
+// Beri tahu penonton alih-alih membiarkan tombol mati.
+setTimeout(function(){
+  if(!window.__belangkas){
+    var b=document.getElementById('startBtn');
+    if(b){b.textContent='GAGAL MEMUAT';b.disabled=true;}
+    var h=document.querySelector('.start-screen .hint');
+    if(h){h.textContent='FILE BELANGKAS.JS TIDAK TERMUAT. PERIKSA KONEKSI LALU MUAT ULANG.';}
+  }
+},4000);
+</script>
 </body>
 </html>

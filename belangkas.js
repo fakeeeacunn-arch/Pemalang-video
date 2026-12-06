@@ -9,21 +9,21 @@
   const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
   const stage=document.getElementById('stage');
   const $=id=>document.getElementById(id);
-  const ui={era:$('eraLabel'),build:$('buildLabel'),caption:$('caption'),eyebrow:$('eyebrow'),main:$('mainText'),sub:$('subText'),boss:$('bossUI'),bossTitle:$('bossTitle'),bossBar:$('bossBar'),terminal:$('terminal'),terminalText:$('terminalText'),terminalText2:$('terminalText2'),ach:$('achievement'),achName:$('achievementName'),achDesc:$('achievementDesc'),start:$('startScreen'),subtitle:$('subtitle'),narasiOff:$('narasiOff'),audioToggle:$('audioToggle'),audioToggleLabel:$('audioToggleLabel'),loopFade:$('loopFade')};
+  const ui={era:$('eraLabel'),time:$('timeLabel'),caption:$('caption'),eyebrow:$('eyebrow'),main:$('mainText'),sub:$('subText'),boss:$('bossUI'),bossTitle:$('bossTitle'),bossBar:$('bossBar'),terminal:$('terminal'),terminalText:$('terminalText'),terminalText2:$('terminalText2'),ach:$('achievement'),achName:$('achievementName'),achDesc:$('achievementDesc'),start:$('startScreen'),subtitle:$('subtitle'),narasiOff:$('narasiOff'),audioToggle:$('audioToggle'),audioToggleLabel:$('audioToggleLabel'),pauseToggle:$('pauseToggle'),pauseToggleLabel:$('pauseToggleLabel'),loopFade:$('loopFade')};
   let running=false,startAt=0,elapsed=0,last=0,shake=0,flash=0,mute=true,audioCtx=null,osc=null;
+  let paused=false,pauseElapsed=0;
   let impact=0,frameDt=1/60,lastShakeWin=-1,dbgZoom=1,dbgMainScale=1,dbgBlink=0,dbgMood='normal';
   const parts=[];let lastBurstScene=-1;
-  // Posisi belangkas antar frame (untuk glide antar adegan) + adegan
-  // terakhir yang caption-nya sudah dianimasikan masuk.
-  let crabPos={x:540,y:1620},glide={scene:-1,from:null};
+  // Posisi belangkas antar frame (untuk glide antar adegan).
+  let crabPos={x:400,y:1620},glide={scene:-1,from:null};
   const colors={bg:'#080d18',cyan:'#61f3e4',blue:'#75a9ff',gold:'#ffd66e',red:'#ff5c78',white:'#f1f6ff',muted:'#9aabc5'};
-  // --- TRANSISI & PERILAKU (revisi: transisi nyambung + belangkas bervariasi) ---
+  // Fungsi easing untuk transisi dan perilaku.
   function smooth(k){k=Math.max(0,Math.min(1,k));return k*k*(3-2*k);}
   function easeOut(k){k=Math.max(0,Math.min(1,k));return 1-(1-k)*(1-k);}
   function easeInOut(k){k=Math.max(0,Math.min(1,k));return k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;}
   function easeOutBack(k){k=Math.max(0,Math.min(1,k));const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(k-1,3)+c1*Math.pow(k-1,2);}
   // Sorotan kata kunci subtitle TikTok: angka waktu emas, "belangkas" cyan,
-  // "dinosaurus" merah muda — dibungkus span saat setText (tetap 2 baris).
+  // "dinosaurus" merah muda, dibungkus span saat setText (tetap 2 baris).
   function highlightSubtitle(teks){
     const esc=teks.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     return esc
@@ -39,12 +39,10 @@
     perm:['#281a28','#6b293d'],trias:['#2a1b25','#78442c'],jura:['#102b2c','#1b6554'],
     kapur:['#20233d','#51406a'],now:['#111a2a','#27435a'],human:['#211b2b','#4b263c']
   };
-  // Sprite tunggal — digambar lebih detail + pseudo-3D (gradasi, highlight,
-  // keel, ruas abdomen, kaki, mata majemuk). Koordinat/bentuk tidak berubah
-  // pada seluruh era; satu fungsi, satu posisi.
-  // Sprite KARTUN — bentuk bulat lucu, outline tebal gelap, warna cerah
-  // datar (flat), mata besar ekspresif (berkedip, pupil bergerak, mood).
+  // Sprite KARTUN: bentuk bulat lucu, outline tebal gelap, warna cerah
+  // datar, mata besar ekspresif (berkedip, pupil bergerak, mood).
   // Anatomi tetap belangkas: kubah prosoma, abdomen heksagonal, telson.
+  // Satu fungsi, satu bentuk, dipakai identik di semua era.
   function drawHorseshoe(x,y,s=1,glow=true,opts={}){
     const legPh=opts.leg||0,legAmp=opts.legAmp||0,telSway=opts.telson||0,glowScale=opts.glow||1;
     const blink=opts.blink||0,look=opts.look||{x:0,y:0},mood=opts.mood||'normal';
@@ -52,7 +50,7 @@
     ctx.save();ctx.translate(x,y);ctx.scale(s,s);
     ctx.lineJoin='round';ctx.lineCap='round';
     if(glow){ctx.shadowColor='#61f3e4';ctx.shadowBlur=24*glowScale;}
-    // --- Telson kartun: tebal, ujung membulat, outline gelap.
+    // Telson kartun: tebal, ujung membulat, outline gelap.
     ctx.save();ctx.translate(0,95);ctx.rotate(telSway);ctx.translate(0,-95);
     ctx.strokeStyle=OUT;ctx.lineWidth=16;
     ctx.beginPath();ctx.moveTo(-12,95);ctx.quadraticCurveTo(-9,190,-2,270);ctx.quadraticCurveTo(0,278,2,270);ctx.quadraticCurveTo(9,190,12,95);ctx.closePath();ctx.stroke();
@@ -63,14 +61,14 @@
     ctx.beginPath();ctx.moveTo(0,110);ctx.lineTo(0,250);ctx.stroke();
     ctx.restore();
     ctx.shadowBlur=0;
-    // --- Abdomen heksagonal: flat, outline tebal.
+    // Abdomen heksagonal: flat, outline tebal.
     ctx.fillStyle='#3fbfa9';ctx.strokeStyle=OUT;ctx.lineWidth=13;
     ctx.beginPath();ctx.moveTo(-112,32);ctx.lineTo(-90,116);ctx.lineTo(-48,151);ctx.lineTo(48,151);ctx.lineTo(90,116);ctx.lineTo(112,32);ctx.closePath();ctx.fill();ctx.stroke();
     // Ruas abdomen: garis gelap sederhana.
     ctx.strokeStyle='#1d7a6b';ctx.lineWidth=5;
     ctx.beginPath();ctx.moveTo(-56,48);ctx.lineTo(-56,138);ctx.moveTo(0,48);ctx.lineTo(0,146);ctx.moveTo(56,48);ctx.lineTo(56,138);ctx.stroke();
     ctx.beginPath();ctx.moveTo(-96,88);ctx.lineTo(96,88);ctx.stroke();
-    // --- Prosoma kartun: kubah bulat, flat cerah, outline tebal.
+    // Prosoma kartun: kubah bulat, flat cerah, outline tebal.
     ctx.fillStyle='#4fd8c2';ctx.strokeStyle=OUT;ctx.lineWidth=13;
     ctx.beginPath();ctx.moveTo(-150,24);ctx.arc(0,24,150,Math.PI,0);ctx.closePath();ctx.fill();ctx.stroke();
     // Highlight sederhana: busur putih di kiri atas kubah.
@@ -79,10 +77,10 @@
     // Cincin pertumbuhan tipis.
     ctx.strokeStyle='rgba(12,34,51,.25)';ctx.lineWidth=4;
     ctx.beginPath();ctx.arc(0,24,126,Math.PI,0);ctx.stroke();
-    // --- Pipi merona.
+    // Pipi merona.
     ctx.fillStyle='rgba(255,157,176,.55)';
     ctx.beginPath();ctx.arc(-118,32,11,0,Math.PI*2);ctx.arc(118,32,11,0,Math.PI*2);ctx.fill();
-    // --- Mata besar ekspresif.
+    // Mata besar ekspresif.
     const eyeY=-8,eyeDX=88;
     if(mood==='happy'){
       // Mata tertawa tertutup (busur ^).
@@ -119,7 +117,7 @@
     }
     // Mata tengah kecil.
     ctx.fillStyle='#0c2233';ctx.beginPath();ctx.arc(0,-52,5,0,Math.PI*2);ctx.fill();
-    // --- Mulut kecil ekspresif.
+    // Mulut kecil ekspresif.
     ctx.strokeStyle=OUT;ctx.lineWidth=5;
     if(mood==='happy'){
       // Senyum lebar terbuka + lidah.
@@ -132,7 +130,7 @@
     } else {
       ctx.beginPath();ctx.arc(0,44,20,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
     }
-    // --- Kaki kartun: 3 per sisi, tebal, outline gelap, berayun.
+    // Kaki kartun: 3 per sisi, tebal, outline gelap, berayun.
     const sw=Math.sin(legPh)*legAmp,sw2=Math.sin(legPh+Math.PI)*legAmp;
     const legs=[[-138,30,-152+sw,52],[-112,36,-126+sw2,60],[-84,40,-96+sw,64],[138,30,152+sw2,52],[112,36,126+sw,60],[84,40,96+sw2,64]];
     for(const l of legs){
@@ -154,7 +152,7 @@
     const loopTime=t%TOTAL_DURATION;
     ctx.save();for(let i=0;i<amount;i++){let x=(((i*197+Math.floor(loopTime*8)*(i%7+1)-px)%W)+W)%W,y=(i*331)%H;rect(x,y,4+(i%3)*2,4+(i%3)*2,i%4===0?'#61f3e488':'#d8eaff55');}ctx.restore();
   }
-  // Partikel melayang pelan (debu bintang) — latar terasa hidup, naik perlahan.
+  // Partikel melayang pelan (debu bintang): latar terasa hidup, naik perlahan.
   function motes(t,px=0){
     ctx.save();
     for(let i=0;i<26;i++){
@@ -187,7 +185,7 @@
       ctx.restore();
     }
   }
-  // Makhluk lain gaya KARTUN — bulat, lucu, outline tebal, mata besar.
+  // Makhluk lain gaya KARTUN: bulat, lucu, outline tebal, mata besar.
   function drawCritters(era,t,fade){
     const list={ord:['TRILOBIT'],dev:['IKAN PURBA'],perm:['TRILOBIT'],trias:['AMMONIT'],jura:['DINOSAURUS'],kapur:['DINOSAURUS','AMMONIT']}[era]||[];
     if(!list.length||(fade!=null&&fade<=0))return;
@@ -248,26 +246,19 @@
       ctx.beginPath();ctx.arc(x+44,y+12,10,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
     }
     ctx.restore();
-    ctx.save();ctx.globalAlpha=(fade==null?1:fade);pixelText(label,x,y+125,14,'#f8dba0','center');ctx.restore();
+    // Label critter muncul utuh (bukan hantu setengah transparan) begitu
+    // critternya cukup terlihat, supaya selalu terbaca bersih.
+    if(fade==null||fade>0.6){ctx.save();ctx.globalAlpha=1;pixelText(label,x,y+125,14,'#f8dba0','center');ctx.restore();}
   }
-  // STORYBOARD PER DETIK (waktu dalam detik sejak tombol MULAI ditekan):
-  // Narasi rinci, pelan dan jelas — tiap adegan dijelaskan kalimat lengkap.
-  // 00–08 hook dinosaurus vs belangkas; 08–12 loading 445 juta tahun;
-  // 12–16 judul game + terminal patch notes; 16–25 Ordovisium;
-  // 25–33 Devon; 33–43 boss The Great Dying; 43–50 Trias + trilobit uninstall;
-  // 50–58 Jura + dinosaurus top meta; 58–66 boss Asteroid + uninstall;
-  // 66–74 Kini + still online; 74–80 achievement darah biru;
-  // 80–83 cangkang keras; 83–87 tahan oksigen rendah; 87–90 puasa lama;
-  // 90–94 generalis habitat; 94–97 telur massal; 97–102 meta shift;
-  // 102–107 build lama; 107–111 boss Manusia; 111–115 pantai bertelur hilang;
-  // 115–119 pengambilan darah + HP turun; 119–129 developer note, lalu loop.
-  // Adegan ditentukan oleh waktu; teks UI berubah setiap 2–4 detik.
+  // Storyboard per detik (sejak MULAI ditekan): 22 adegan, 129 detik.
+  // Urutan: hook, loading, judul, Ordovisium, Devon, boss Perm, Trias,
+  // Jura, boss Kapur, kini, 6 achievement, meta, boss manusia, outro, loop.
   // `nar` = id klip narasi yang dimulai pada adegan ini (lihat NARASI_TEKS).
   // Adegan tanpa `nar` tidak memutar klip baru; subtitle tetap menampilkan
   // teks grup narasi yang sedang aktif.
   const scenes=[
     {a:0,b:8,era:'hook',nar:'hook',ey:'SURVIVAL GAME // PATCH HISTORY',main:'DINOSAURUS: UNINSTALLED.',sub:'BELANGKAS: MASIH ONLINE.'},
-    {a:8,b:12,era:'ord',nar:'loading',ey:'INITIALIZING…',main:'MEMUAT 445.000.000 TAHUN',sub:'Harap tunggu. Fosil sedang disiapkan.'},
+    {a:8,b:12,era:'ord',nar:'loading',ey:'22 ADEGAN // 129 DETIK',main:'MEMUAT 445.000.000 TAHUN',sub:'Harap tunggu. Fosil sedang disiapkan.'},
     {a:12,b:16,era:'ord',ey:'BELANGKAS: SURVIVOR EDITION',main:'LAST UPDATE: ORDOVISIUM',sub:'PATCH NOTES: (KOSONG)'},
     {a:16,b:25,era:'ord',nar:'ordovisium',ey:'445 JUTA TAHUN LALU',main:'ORDOVISIUM',sub:'Server kehidupan mulai ramai.'},
     {a:25,b:33,era:'dev',nar:'devon',ey:'ERA BERIKUTNYA',main:'DEVON',sub:'Banyak yang berevolusi. Dia? Tetap.'},
@@ -275,7 +266,7 @@
     {a:43,b:50,era:'trias',nar:'trias',ey:'SERVER RESTART',main:'TRIAS',sub:'Trilobit: UNINSTALLED.'},
     {a:50,b:58,era:'jura',nar:'jura',ey:'META DINOSAURUS',main:'JURA',sub:'Dinosaurus naik ke top meta.'},
     {a:58,b:66,era:'kapur',nar:'kapur',ey:'BOSS RAID // MASS EXTINCTION',main:'ASTEROID',sub:'Dinosaurus non-unggas: UNINSTALLED.',boss:2},
-    {a:66,b:74,era:'now',nar:'kini',ey:'ERA MODERN',main:'KINI',sub:'Belangkas: STILL ONLINE.'},
+    {a:66,b:74,era:'now',nar:'kini',ey:'SETELAH 445 JUTA TAHUN',main:'KINI',sub:'Belangkas: STILL ONLINE.'},
     {a:74,b:80,era:'now',nar:'achieve1',achievement:['DARAH BIRU TEMBAGA','Hemosianin membantu mengangkut oksigen.']},
     {a:80,b:83,era:'now',nar:'achieve2',achievement:['ARMOR ALAMI','Cangkang keras jadi perlindungan.']},
     {a:83,b:87,era:'now',nar:'achieve3',achievement:['LOW OXYGEN RESIST','Mampu bertahan saat oksigen rendah.']},
@@ -289,7 +280,7 @@
     {a:115,b:119,era:'human',nar:'boss3',ey:'RESOURCE EXTRACTION',main:'PENGAMBILAN DARAH',sub:'Ditangkap untuk diambil darah birunya.',boss:3},
     {a:119,b:129,era:'hook',nar:'outro',ey:'DEVELOPER NOTE',main:'BELUM ADA PATCH UNTUK INI.',sub:'Tolong bantu jaga pantainya.'}
   ];
-  // Segmen era: adegan berurutan dengan era sama digabung — transisi palet,
+  // Segmen era: adegan berurutan dengan era sama digabung, transisi palet,
   // dekorasi, dan critter berubah hanya saat ERA berganti, bukan tiap adegan.
   const eraSegs=[];
   for(const s of scenes){const last=eraSegs[eraSegs.length-1];if(last&&last.era===s.era)last.b=s.b;else eraSegs.push({era:s.era,a:s.a,b:s.b});}
@@ -345,13 +336,14 @@
       el.style.transform='translateY('+((1-pk)*30).toFixed(1)+'px)';
     }
     ui.era.textContent=s.era==='hook'?'SURVIVAL LOG // 445 MYA':s.era.toUpperCase()+' ERA // SURVIVAL LOG';
-    ui.build.textContent='BUILD 0.0.1';
+    const mm=String(Math.floor(t/60)).padStart(2,'0'),ss=String(Math.floor(t%60)).padStart(2,'0');
+    ui.time.textContent='T+'+mm+':'+ss;
     ui.eyebrow.textContent=s.ey||'';ui.main.textContent=s.main||'';ui.sub.textContent=s.sub||'';
     ui.caption.style.display=(s.achievement?'none':'flex');
     ui.boss.style.display=s.boss?'block':'none';
     ui.terminal.style.display=(t>=12&&t<16)?'block':'none';
     ui.terminalText.textContent='Last update: Ordovisium. Patch notes: (kosong)';
-    // Fakta sains: belangkas BUKAN kepiting — kerabat laba-laba & kalajengking.
+    // Fakta sains: belangkas BUKAN kepiting, kerabat laba-laba dan kalajengking.
     ui.terminalText2.textContent='Bukan kepiting. Kerabat laba-laba & kalajengking.';
     ui.ach.style.display=s.achievement?'block':'none';
     if(s.achievement){ui.achName.textContent=s.achievement[0];ui.achDesc.textContent=s.achievement[1];}
@@ -372,44 +364,44 @@
     }
   }
   function sceneAt(t){return scenes.find(s=>t>=s.a&&t<s.b)||scenes[scenes.length-1];}
-  // --- PERILAKU BELANGKAS PER ADEGAN (satu sprite, gerak berbeda tiap era) ---
-  // Indeks adegan: 0 hook, 1 loading, 2 title, 3 ordovisium, 4 devon,
-  // 5 perm, 6 trias, 7 jura, 8 kapur, 9 kini, 10-15 achievement,
-  // 16-17 meta, 18-20 boss manusia, 21 outro.
+  // Perilaku belangkas per adegan (satu sprite, gerak berbeda tiap era).
+  // Indeks: 0 hook, 1 loading, 2 title, 3 ordovisium, 4 devon, 5 perm,
+  // 6 trias, 7 jura, 8 kapur, 9 kini, 10-15 achievement, 16-17 meta,
+  // 18-20 boss manusia, 21 outro.
   function crabBehavior(idx,t){
     const s=scenes[idx],local=t-s.a;
     const b={x:540,y:1120,bobAmp:8,bobFreq:1,tiltAmp:0.04,tiltBase:0,tiltExtra:0,legAmp:0,legFreq:6,telsonAmp:0,glow:1,ground:1368,dust:0,wound:0,celebrate:0,dodge:0};
     switch(idx){
-      case 0: // hook — berenang masuk dari bawah, naik perlahan ke tengah
-        b.y=1620-500*easeOut(Math.min(1,local/4));b.bobAmp=9;b.telsonAmp=0.07;b.legAmp=5;break;
-      case 1: case 2: // loading & title — melayang tenang + denyut glow
+      case 0: // hook: berenang masuk diagonal dari bawah kiri, naik ke tengah
+        b.x=400+140*easeOut(Math.min(1,local/4));b.y=1620-500*easeOut(Math.min(1,local/4));b.bobAmp=9;b.telsonAmp=0.07;b.legAmp=5;break;
+      case 1: case 2: // loading dan title: melayang tenang, denyut glow
         b.bobAmp=7;b.glow=1+0.25*Math.sin(t*2);break;
-      case 3: // ordovisium — merangkak di dasar laut, kiri ke kanan
+      case 3: // ordovisium: merangkak di dasar laut, kiri ke kanan
         b.x=380+320*Math.min(1,local/9);b.y=1180;b.bobAmp=3;b.legAmp=10;b.legFreq=7;b.dust=1;break;
-      case 4: // devon — berenang mantap
+      case 4: // devon: berenang mantap
         b.bobAmp=17;b.bobFreq=1.4;b.telsonAmp=0.12;b.legAmp=6;b.legFreq=8;break;
-      case 5: // perm — menghindar saat boss menyerang (sinkron shake)
+      case 5: // perm: menghindar saat boss menyerang (sinkron shake)
         b.bobAmp=5;b.tiltAmp=0.08;
         if(t>=33.5&&t<34.5)b.dodge=-130*Math.sin(Math.PI*(t-33.5));
         else if(t>=38&&t<39)b.dodge=130*Math.sin(Math.PI*(t-38));
         b.tiltExtra=b.dodge/130*0.12;break;
-      case 6: // trias — menggali ke pasir lalu muncul lagi
+      case 6: // trias: menggali ke pasir lalu muncul lagi
         {const d=Math.sin(Math.min(1,local/7)*Math.PI);b.y=1120+60*d;b.dust=d;b.legAmp=8;b.legFreq=7;}break;
-      case 7: // jura — berenang cepat
+      case 7: // jura: berenang cepat
         b.bobAmp=24;b.bobFreq=2;b.telsonAmp=0.15;b.legAmp=8;b.legFreq=10;break;
-      case 8: // kapur — menunduk saat asteroid jatuh, lalu pulih
+      case 8: // kapur: menunduk saat asteroid jatuh, lalu pulih
         {const d=local<4?smooth(Math.min(1,local/1.5)):1-smooth(Math.min(1,(local-4)/2));
         b.y=1120+40*d;b.tiltBase=0.10*d;b.tiltAmp=0.03;}break;
-      case 9: // kini — berjalan di pantai
+      case 9: // kini: berjalan di pantai
         b.x=420+240*Math.min(1,local/8);b.y=1180;b.bobAmp=3;b.legAmp=10;b.legFreq=7;b.dust=1;break;
-      case 10: case 11: case 12: case 13: case 14: case 15: // achievement — merayakan
+      case 10: case 11: case 12: case 13: case 14: case 15: // achievement: merayakan
         b.celebrate=Math.sin(Math.min(1,local/1.2)*Math.PI);b.glow=1+0.4*b.celebrate;b.bobAmp=6;break;
-      case 16: case 17: // meta — diam, bob sangat pelan
+      case 16: case 17: // meta: diam, bob sangat pelan
         b.bobAmp=3;b.bobFreq=0.5;b.tiltAmp=0.02;break;
-      case 18: case 19: case 20: // boss manusia — terluka, melambat, miring
+      case 18: case 19: case 20: // boss manusia: terluka, melambat, miring
         b.bobAmp=4;b.bobFreq=0.7;b.tiltAmp=0.06;b.tiltBase=0.10;b.wound=1;
         b.x=540-20*Math.min(1,local/3);break;
-      case 21: // outro — berenang pergi, naik perlahan ke atas
+      case 21: // outro: berenang pergi, naik perlahan ke atas
         b.y=1120-420*easeInOut(Math.min(1,local/10));b.bobAmp=10;b.telsonAmp=0.08;break;
     }
     return b;
@@ -425,7 +417,7 @@
     }
     ctx.restore();
   }
-  // Critter lain hanyut di latar saat meta — belangkas diam, mereka bergerak.
+  // Critter lain hanyut di latar saat meta: belangkas diam, mereka bergerak.
   function drifters(t){
     const defs=[['TRI',700,0.5],['AMM',900,0.45],['IKAN',1100,0.5]];
     ctx.save();ctx.globalAlpha=.5;
@@ -489,14 +481,14 @@
     const critFade=Math.min(1,(t-seg.a)/0.5)*Math.min(1,(seg.b-t)/0.5);
     drawCritters(era,t,critFade);
     if(idx===16||idx===17)drifters(t);
-    // --- Belangkas: perilaku per adegan + glide antar adegan ---
+    // Belangkas: perilaku per adegan dan glide antar adegan.
     const beh=crabBehavior(idx,t);
     const ph=(t%TOTAL_DURATION)/TOTAL_DURATION*Math.PI*2;
     let cx=beh.x,cy=beh.y+Math.sin(ph*beh.bobFreq)*beh.bobAmp;
     if(beh.celebrate)cy-=55*beh.celebrate;
     if(beh.dodge)cx+=beh.dodge;
     // Glide: 1 detik pertama adegan, meluncur dari posisi frame terakhir
-    // (bukan teleport). Loop wrap (21→0) tidak di-glide — ditutup fade.
+    // (bukan teleport). Loop wrap (21 ke 0) tidak di-glide, ditutup fade.
     if(glide.scene!==idx){
       glide.from=(glide.scene===21&&idx===0)?null:{x:crabPos.x,y:crabPos.y};
       glide.scene=idx;
@@ -523,7 +515,7 @@
       rg.addColorStop(0,`rgba(255,92,120,${wg})`);rg.addColorStop(1,'rgba(255,92,120,0)');
       ctx.save();ctx.fillStyle=rg;ctx.fillRect(cx-320,cy-320,640,640);ctx.restore();
     }
-    // --- Ekspresi & gerakan hidup (kartun): kedip, arah pandang, mood ---
+    // Ekspresi dan gerakan hidup (kartun): kedip, arah pandang, mood.
     const local=t-s.a;
     const bc=t%3.6,blink=bc<0.16?Math.sin(bc/0.16*Math.PI):0; // kedip tiap ~3,6 dtk
     let lookX=0,lookY=0,mood='normal';
@@ -547,9 +539,13 @@
     ctx.restore();
     // Partikel perayaan (achievement): update + gambar di atas belangkas.
     drawParts(frameDt);
-    pixelText('STILL ONLINE',540,1580,19,colors.cyan,'center');
+    // "STILL ONLINE" muncul pelan saat belangkas selesai berenang masuk,
+    // supaya telson tidak menutupinya selama swim-in.
+    const soA=(idx===0)?smooth(Math.min(1,(t-s.a)/4)):1;
+    ctx.save();ctx.globalAlpha=soA;pixelText('STILL ONLINE',540,1600,19,colors.cyan,'center');ctx.restore();
     if(era==='perm'||era==='kapur'){
-      const p=(t%1.2);ctx.save();ctx.globalAlpha=Math.max(0,1-p);rect(0,0,W,H,'#fff');ctx.restore();
+      // Kilat putih boss diredam (maks alpha 0.45) supaya frame tidak hilang total.
+      const p=(t%1.2);ctx.save();ctx.globalAlpha=Math.max(0,0.45*(1-p));rect(0,0,W,H,'#fff');ctx.restore();
     }
     if(t>=107&&t<119){
       // HP belangkas baru turun pada final boss manusia.
@@ -559,7 +555,12 @@
       rect(88,1390,780,24,'#18243a');rect(88,1390,780*hp,24,colors.red);
     }
     if(t>=119){
-      pixelText('KEEP THE BEACHES ALIVE',540,1515,15,colors.gold,'center');
+      // Latar gelap di belakang slogan penutup supaya terbaca jelas
+      // di atas latar outro yang terang.
+      ctx.font='15px "Press Start 2P", monospace';
+      const kw=ctx.measureText('KEEP THE BEACHES ALIVE').width;
+      rect(540-kw/2-14,1505,kw+28,40,'rgba(0,0,0,0.6)');
+      pixelText('KEEP THE BEACHES ALIVE',540,1525,15,colors.gold,'center');
     }
   }
   // Jendela goyang boss (dipakai render + tick untuk impact flash).
@@ -580,11 +581,11 @@
     // Vignette dan garis scanline menjaga rasa arcade tanpa mengganggu teks.
     const vg=ctx.createRadialGradient(540,850,400,540,850,1200);vg.addColorStop(0,'#0000');vg.addColorStop(1,'#0009');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
     ctx.save();ctx.globalAlpha=.055;for(let y=0;y<H;y+=7)rect(0,y,W,2,'#d8faff');ctx.restore();
-    // Fade hitam di awal/akhir loop (via .loop-fade, dari file 1).
+    // Fade hitam di awal/akhir loop (via .loop-fade).
     const fade=t<0.3?1-t/0.3:t>TOTAL_DURATION-0.5?(t-(TOTAL_DURATION-0.5))/0.5:0;
     stage.style.setProperty('--loop-fade',fade.toFixed(3));
   }
-  // ---------- NARASI SUARA + SUBTITLE (dari proyek kami) ----------
+  // Narasi suara dan subtitle.
   // NARASI_AUDIO / NARASI_TEKS diisi otomatis oleh skrip embed terpisah:
   // audio MP3 per adegan sebagai data URI base64, teks narasi per adegan.
   // JANGAN isi manual di sini.
@@ -627,6 +628,7 @@
   }
   function tick(now){
     if(!running)return;
+    if(paused){last=now;requestAnimationFrame(tick);return;}
     if(!last)last=now;
     const previous=elapsed;elapsed=((now-startAt)/1000*speed)%TOTAL_DURATION;
     frameDt=Math.min(0.05,Math.max(0.001,elapsed>=previous?elapsed-previous:(TOTAL_DURATION-previous)+elapsed));
@@ -638,7 +640,7 @@
     // adegan baru saja berganti atau akan berganti (<0,6 detik).
     if(Math.floor(elapsed/2)!==Math.floor(previous/2)){
       const sNow=sceneAt(elapsed);
-      if(elapsed-sNow.a>0.6&&sNow.b-elapsed>0.6)flash=.8;
+      if(elapsed-sNow.a>0.6&&sNow.b-elapsed>0.6)flash=.5;
     }
     render(elapsed);setText(sceneAt(elapsed),elapsed);
     last=now;requestAnimationFrame(tick);
@@ -648,12 +650,13 @@
     running=true;ui.start.style.display='none';
     narAktifId=null;lastBurstScene=-1; // supaya narasi adegan pertama terpicu lagi
     startAt=performance.now()-((t||0)/speed)*1000;
-    elapsed=t||0;last=0;flash=.7;
+    elapsed=t||0;last=0;flash=.5;
     requestAnimationFrame(tick);
   }
   $('startBtn').addEventListener('click',function(){ start(0); });
   // Keyboard: R restart (ke layar awal + narasi berhenti),
-  // M toggle suara narator, C musik chiptune (opsional, mati default).
+  // M toggle suara narator, C musik chiptune (opsional, mati default),
+  // P jeda/lanjut.
   function restart(){
     running=false;elapsed=0;last=0;narAktifId=null;lastBurstScene=-1;
     hentikanNarasi();updateSubtitle('');
@@ -661,11 +664,27 @@
     stage.style.setProperty('--loop-fade',0);
     render(0);setText(scenes[0],0);
   }
-  // Musik chiptune opsional (oscillator dari file 2, mati default, tombol C).
+  // Jeda/lanjut (tombol JEDA dan tombol P): membekukan waktu animasi
+  // dan suara narasi; frame tetap tampil.
+  function togglePause(){
+    if(!running)return;
+    paused=!paused;
+    ui.pauseToggleLabel.textContent=paused?'LANJUT':'JEDA';
+    ui.pauseToggle.classList.toggle('paused',paused);
+    if(paused){pauseElapsed=elapsed;hentikanNarasi();}
+    else{startAt=performance.now()-(pauseElapsed/speed)*1000;last=0;if(narasiAktif&&narAktifId)putarNarasi(narAktifId);}
+  }
+  ui.pauseToggle.addEventListener('click',togglePause);
+  // Musik chiptune opsional (mati default, tombol C): loop 8 nada
+  // square-wave bernuansa arcade, bukan drone tunggal.
+  const CHIP_NOTES=[440,523,659,880,784,659,587,523];
+  let chipTimer=null,chipStep=0;
   function toggleAudio(){
     mute=!mute;
-    if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();osc=audioCtx.createOscillator();const gain=audioCtx.createGain();osc.type='square';osc.frequency.value=110;gain.gain.value=0;osc.connect(gain);gain.connect(audioCtx.destination);osc.start();audioCtx._gain=gain;}
-    audioCtx.resume();audioCtx._gain.gain.setTargetAtTime(mute?0:.025,audioCtx.currentTime,.04);
+    if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();osc=audioCtx.createOscillator();const gain=audioCtx.createGain();osc.type='square';osc.frequency.value=440;gain.gain.value=0;osc.connect(gain);gain.connect(audioCtx.destination);osc.start();audioCtx._gain=gain;}
+    audioCtx.resume();
+    if(mute){if(chipTimer){clearInterval(chipTimer);chipTimer=null;}audioCtx._gain.gain.setTargetAtTime(0,audioCtx.currentTime,.04);}
+    else{audioCtx._gain.gain.setTargetAtTime(.025,audioCtx.currentTime,.04);chipStep=0;chipTimer=setInterval(()=>{osc.frequency.setTargetAtTime(CHIP_NOTES[chipStep%CHIP_NOTES.length],audioCtx.currentTime,.01);chipStep++;},214);}
   }
   ui.audioToggle.addEventListener('click',toggleNarasi);
   window.addEventListener('keydown',e=>{
@@ -673,10 +692,11 @@
     if(k==='r')restart();
     else if(k==='m')toggleNarasi();
     else if(k==='c')toggleAudio();
+    else if(k==='p')togglePause();
   });
   // Siapkan elemen audio (play baru jalan setelah gestur/tap MULAI).
   initNarasi();
-  // Auto-start bila ?auto=1 atau ?t=N (seperti proyek kami).
+  // Auto-start bila ?auto=1 atau ?t=N.
   if (autoStart || params.has('t')) start(startT);
   // Hook debug (untuk uji otomatis): baca waktu & adegan dari console.
   window.__belangkas = {
