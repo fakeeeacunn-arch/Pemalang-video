@@ -39,6 +39,11 @@
   .achieve .tag{font:8px var(--pixel);color:var(--gold);margin-bottom:9px}
   .achieve .name{font:800 clamp(20px,3.4vw,36px)/.95 var(--display);color:white;text-transform:uppercase}
   .achieve .desc{font:600 clamp(13px,2vw,21px)/1.1 var(--display);color:#b8c9e2;margin-top:6px}
+  /* Transisi antar adegan: panel (caption/terminal/achievement/boss) meluncur
+     masuk dengan slide + fade 0,5 detik saat adegan berganti (diretrigger
+     dari setText). */
+  .caption,.terminal,.achieve,.boss-ui{animation:panelIn .5s ease-out}
+  @keyframes panelIn{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
   /* Bar subtitle DOM (dari proyek kami, tapi sebagai elemen DOM): di bawah
      terminal/achieve, di atas garis aman bawah 22%. Maks 2 baris. */
   .subtitle{position:absolute;left:8%;right:20%;bottom:22.5%;background:rgba(0,0,0,.55);border:2px solid rgba(232,246,255,.35);border-radius:calc(6*var(--unit));padding:calc(10*var(--unit)) calc(14*var(--unit));font:calc(17*var(--unit)) monospace;color:#fff;text-align:center;line-height:1.35;display:none}
@@ -102,14 +107,32 @@
   const $=id=>document.getElementById(id);
   const ui={era:$('eraLabel'),build:$('buildLabel'),caption:$('caption'),eyebrow:$('eyebrow'),main:$('mainText'),sub:$('subText'),boss:$('bossUI'),bossTitle:$('bossTitle'),bossBar:$('bossBar'),terminal:$('terminal'),terminalText:$('terminalText'),terminalText2:$('terminalText2'),ach:$('achievement'),achName:$('achievementName'),achDesc:$('achievementDesc'),start:$('startScreen'),subtitle:$('subtitle'),narasiOff:$('narasiOff'),audioToggle:$('audioToggle'),audioToggleLabel:$('audioToggleLabel'),loopFade:$('loopFade')};
   let running=false,startAt=0,elapsed=0,last=0,shake=0,flash=0,mute=true,audioCtx=null,osc=null;
+  // Posisi belangkas antar frame (untuk glide antar adegan) + adegan
+  // terakhir yang caption-nya sudah dianimasikan masuk.
+  let crabPos={x:540,y:1620},glide={scene:-1,from:null},lastCapScene=-1;
   const colors={bg:'#080d18',cyan:'#61f3e4',blue:'#75a9ff',gold:'#ffd66e',red:'#ff5c78',white:'#f1f6ff',muted:'#9aabc5'};
+  // --- TRANSISI & PERILAKU (revisi: transisi nyambung + belangkas bervariasi) ---
+  function smooth(k){k=Math.max(0,Math.min(1,k));return k*k*(3-2*k);}
+  function easeOut(k){k=Math.max(0,Math.min(1,k));return 1-(1-k)*(1-k);}
+  function easeInOut(k){k=Math.max(0,Math.min(1,k));return k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;}
+  function hexRgb(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+  function mixHex(a,b,k){const A=hexRgb(a),B=hexRgb(b);return `rgb(${Math.round(A[0]+(B[0]-A[0])*k)},${Math.round(A[1]+(B[1]-A[1])*k)},${Math.round(A[2]+(B[2]-A[2])*k)})`;}
+  // Palet latar per era (dipindah ke luar background() supaya bisa di-lerp).
+  const PALETTES={
+    hook:['#11172b','#182d42'],ord:['#0c2030','#14515b'],dev:['#10283a','#1d655c'],
+    perm:['#281a28','#6b293d'],trias:['#2a1b25','#78442c'],jura:['#102b2c','#1b6554'],
+    kapur:['#20233d','#51406a'],now:['#111a2a','#27435a'],human:['#211b2b','#4b263c']
+  };
   // Sprite tunggal — digambar lebih detail + pseudo-3D (gradasi, highlight,
   // keel, ruas abdomen, kaki, mata majemuk). Koordinat/bentuk tidak berubah
   // pada seluruh era; satu fungsi, satu posisi.
-  function drawHorseshoe(x,y,s=1,glow=true){
+  function drawHorseshoe(x,y,s=1,glow=true,opts={}){
+    const legPh=opts.leg||0,legAmp=opts.legAmp||0,telSway=opts.telson||0,glowScale=opts.glow||1;
     ctx.save();ctx.translate(x,y);ctx.scale(s,s);
-    if(glow){ctx.shadowColor='#61f3e4';ctx.shadowBlur=24;}
+    if(glow){ctx.shadowColor='#61f3e4';ctx.shadowBlur=24*glowScale;}
     // --- Telson (ekor): bentuk meruncing dengan gradasi, bukan garis saja.
+    // Telson bergoyang halus (diputar di pangkalnya).
+    ctx.save();ctx.translate(0,95);ctx.rotate(telSway);ctx.translate(0,-95);
     const tg=ctx.createLinearGradient(0,95,0,275);
     tg.addColorStop(0,'#8fd8c8');tg.addColorStop(0.6,'#5a938a');tg.addColorStop(1,'#2e5f58');
     ctx.fillStyle=tg;ctx.strokeStyle='#b5fff0';ctx.lineWidth=5;
@@ -117,6 +140,7 @@
     // Ridge tengah telson.
     ctx.strokeStyle='#c9fff2';ctx.lineWidth=3;ctx.globalAlpha=.7;
     ctx.beginPath();ctx.moveTo(0,105);ctx.lineTo(0,255);ctx.stroke();ctx.globalAlpha=1;
+    ctx.restore();
     ctx.shadowBlur=0;
     // --- Abdomen (opisthosoma) heksagonal: gradasi + ruas-ruas.
     const ag=ctx.createLinearGradient(0,32,0,151);
@@ -152,11 +176,13 @@
     ctx.fillStyle='#eafffb';
     ctx.beginPath();ctx.arc(-95,-6,3.5,0,Math.PI*2);ctx.arc(89,-6,3.5,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#08121d';ctx.beginPath();ctx.arc(0,-52,5,0,Math.PI*2);ctx.fill();
-    // Kaki-kaki kecil di tepi bawah karapas.
+    // Kaki-kaki di tepi bawah karapas — berayun bergantian saat merangkak /
+    // berenang (legAmp=0 berarti diam seperti dulu).
+    const sw=Math.sin(legPh)*legAmp,sw2=Math.sin(legPh+Math.PI)*legAmp;
     ctx.strokeStyle='#8fd8c8';ctx.lineWidth=5;ctx.lineCap='round';
     ctx.beginPath();
-    ctx.moveTo(-138,30);ctx.lineTo(-152,52);ctx.moveTo(-112,36);ctx.lineTo(-124,58);
-    ctx.moveTo(138,30);ctx.lineTo(152,52);ctx.moveTo(112,36);ctx.lineTo(124,58);
+    ctx.moveTo(-138,30);ctx.lineTo(-152+sw,52);ctx.moveTo(-112,36);ctx.lineTo(-124+sw2,58);
+    ctx.moveTo(138,30);ctx.lineTo(152+sw2,52);ctx.moveTo(112,36);ctx.lineTo(124+sw,58);
     ctx.stroke();
     // Titik tengah bawah (detail lama, dipertahankan).
     ctx.fillStyle='#b4fff0';ctx.fillRect(-5,65,10,10);
@@ -173,28 +199,29 @@
     const loopTime=t%TOTAL_DURATION;
     ctx.save();for(let i=0;i<amount;i++){let x=(i*197+Math.floor(loopTime*8)*(i%7+1))%W,y=(i*331)%H;rect(x,y,4+(i%3)*2,4+(i%3)*2,i%4===0?'#61f3e488':'#d8eaff55');}ctx.restore();
   }
-  function background(era,t){
-    const palettes={
-      hook:['#11172b','#182d42'],ord:['#0c2030','#14515b'],dev:['#10283a','#1d655c'],
-      perm:['#281a28','#6b293d'],trias:['#2a1b25','#78442c'],jura:['#102b2c','#1b6554'],
-      kapur:['#20233d','#51406a'],now:['#111a2a','#27435a'],human:['#211b2b','#4b263c']
-    };
-    const p=palettes[era]||palettes.now,g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,p[0]);g.addColorStop(1,p[1]);rect(0,0,W,H,g);
+  function background(era,t,pal,decorFade){
+    const p=pal||PALETTES[era]||PALETTES.now,g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,p[0]);g.addColorStop(1,p[1]);rect(0,0,W,H,g);
     stars(t,era==='now'?38:72);
     // Horizon dan tekstur pixel memberi perbedaan era tanpa mengganti sprite.
     const horizon=1420;
     for(let i=0;i<18;i++){let x=(i*83+Math.floor(t*12))%W;rect(x,horizon+(i%4)*28,45,10,'#8bd7ce18');}
-    if(era==='ord'){for(let i=0;i<7;i++){ctx.strokeStyle='#63c8c266';ctx.lineWidth=5;ctx.beginPath();ctx.arc(120+i*150,1390+(i%2)*70,55,Math.PI,0);ctx.stroke();}}
-    if(era==='dev'){for(let i=0;i<9;i++){rect(i*135,1280-(i%3)*55,18,170,'#4aa98b55');rect(i*135+25,1330-(i%2)*40,12,120,'#a2d27a55');}}
-    if(era==='perm'||era==='trias'){for(let i=0;i<14;i++){rect(i*90,1360+(i%4)*25,55,8,'#ffb56c55');}}
-    if(era==='kapur'){for(let i=0;i<5;i++){rect(i*230+30,1200+(i%2)*90,100,8,'#c7b7ff44');}}
-    if(era==='human'){rect(0,1460,W,460,'#111827');for(let i=0;i<8;i++)rect(i*150,1390+(i%3)*30,75,8,'#ff5c7844');}
+    // Dekorasi khas era memudar masuk/keluar bersama segmen eranya.
+    const df=decorFade==null?1:decorFade;
+    if(df>0){
+      ctx.save();ctx.globalAlpha=df;
+      if(era==='ord'){for(let i=0;i<7;i++){ctx.strokeStyle='#63c8c266';ctx.lineWidth=5;ctx.beginPath();ctx.arc(120+i*150,1390+(i%2)*70,55,Math.PI,0);ctx.stroke();}}
+      if(era==='dev'){for(let i=0;i<9;i++){rect(i*135,1280-(i%3)*55,18,170,'#4aa98b55');rect(i*135+25,1330-(i%2)*40,12,120,'#a2d27a55');}}
+      if(era==='perm'||era==='trias'){for(let i=0;i<14;i++){rect(i*90,1360+(i%4)*25,55,8,'#ffb56c55');}}
+      if(era==='kapur'){for(let i=0;i<5;i++){rect(i*230+30,1200+(i%2)*90,100,8,'#c7b7ff44');}}
+      if(era==='human'){rect(0,1460,W,460,'#111827');for(let i=0;i<8;i++)rect(i*150,1390+(i%3)*30,75,8,'#ff5c7844');}
+      ctx.restore();
+    }
   }
-  function drawCritters(era,t){
+  function drawCritters(era,t,fade){
     const list={ord:['TRILOBIT'],dev:['IKAN PURBA'],perm:['TRILOBIT'],trias:['AMMONIT'],jura:['DINOSAURUS'],kapur:['DINOSAURUS','AMMONIT']}[era]||[];
-    if(!list.length)return;
+    if(!list.length||(fade!=null&&fade<=0))return;
     const label=list[0],x=790,y=900+Math.sin(t*4)*16;
-    ctx.save();ctx.globalAlpha=.85;
+    ctx.save();ctx.globalAlpha=.85*(fade==null?1:fade);
     if(label==='TRILOBIT'){
       ctx.fillStyle='#e6ad72';ctx.strokeStyle='#fff0c8';ctx.lineWidth=7;ctx.beginPath();ctx.ellipse(x,y,90,45,0,0,Math.PI*2);ctx.fill();ctx.stroke();
       for(let i=-4;i<=4;i++)rect(x+i*17-4,y-37,8,74,'#754e4b');
@@ -204,7 +231,7 @@
       rect(x-75,y-25,140,48,'#8dba7d');rect(x+34,y-75,32,65,'#8dba7d');rect(x+47,y-94,60,25,'#8dba7d');rect(x-40,y+15,18,65,'#8dba7d');rect(x+25,y+15,18,65,'#8dba7d');rect(x-112,y-5,45,12,'#8dba7d');
     } else {rect(x-70,y-20,130,40,'#79b4d1');}
     ctx.restore();
-    pixelText(label,x,y+125,14,'#f8dba0','center');
+    ctx.save();ctx.globalAlpha=(fade==null?1:fade);pixelText(label,x,y+125,14,'#f8dba0','center');ctx.restore();
   }
   // STORYBOARD PER DETIK (waktu dalam detik sejak tombol MULAI ditekan):
   // Narasi rinci, pelan dan jelas — tiap adegan dijelaskan kalimat lengkap.
@@ -245,6 +272,19 @@
     {a:115,b:119,era:'human',nar:'boss3',ey:'RESOURCE EXTRACTION',main:'PENGAMBILAN DARAH',sub:'Ditangkap untuk diambil darah birunya.',boss:3},
     {a:119,b:129,era:'hook',nar:'outro',ey:'DEVELOPER NOTE',main:'BELUM ADA PATCH UNTUK INI.',sub:'Tolong bantu jaga pantainya.'}
   ];
+  // Segmen era: adegan berurutan dengan era sama digabung — transisi palet,
+  // dekorasi, dan critter berubah hanya saat ERA berganti, bukan tiap adegan.
+  const eraSegs=[];
+  for(const s of scenes){const last=eraSegs[eraSegs.length-1];if(last&&last.era===s.era)last.b=s.b;else eraSegs.push({era:s.era,a:s.a,b:s.b});}
+  function eraSegAt(t){return eraSegs.find(e=>t>=e.a&&t<e.b)||eraSegs[eraSegs.length-1];}
+  // PERILAKU BELANGKAS PER ADEGAN (satu sprite, gerak berbeda tiap era):
+  // hook berenang masuk dari bawah; loading/title melayang + denyut glow;
+  // ordovisium merangkak kiri→kanan; devon berenang mantap; perm menghindar;
+  // trias menggali; jura berenang cepat; kapur menunduk; kini berjalan di
+  // pantai; achievement merayakan (lompat kecil + glow); meta diam (critter
+  // lain hanyut di latar); boss manusia terluka; outro berenang pergi ke atas.
+  // TRANSISI: palet latar di-lerp 1 detik saat era berganti; caption/panel
+  // meluncur masuk 0,5 detik; belangkas glide 1 detik; critter fade 0,5 detik.
   // Narasi: grup aktif diturunkan dari waktu (bukan hanya saat adegan
   // berganti) supaya lompatan ?t=N pun mendapat grup yang benar.
   // Adegan tanpa `nar` mewarisi grup terakhir yang dimulai sebelumnya.
@@ -257,6 +297,14 @@
     return grup;
   }
   function setText(s,t){
+    // Caption/panel meluncur masuk tiap adegan berganti (retrigger animasi CSS).
+    const ci=scenes.indexOf(s);
+    if(ci!==lastCapScene){
+      lastCapScene=ci;
+      for(const el of [ui.caption,ui.terminal,ui.ach,ui.boss]){
+        el.style.animation='none';void el.offsetWidth;el.style.animation='';
+      }
+    }
     ui.era.textContent=s.era==='hook'?'SURVIVAL LOG // 445 MYA':s.era.toUpperCase()+' ERA // SURVIVAL LOG';
     ui.build.textContent='BUILD 0.0.1';
     ui.eyebrow.textContent=s.ey||'';ui.main.textContent=s.main||'';ui.sub.textContent=s.sub||'';
@@ -285,27 +333,140 @@
     }
   }
   function sceneAt(t){return scenes.find(s=>t>=s.a&&t<s.b)||scenes[scenes.length-1];}
+  // --- PERILAKU BELANGKAS PER ADEGAN (satu sprite, gerak berbeda tiap era) ---
+  // Indeks adegan: 0 hook, 1 loading, 2 title, 3 ordovisium, 4 devon,
+  // 5 perm, 6 trias, 7 jura, 8 kapur, 9 kini, 10-15 achievement,
+  // 16-17 meta, 18-20 boss manusia, 21 outro.
+  function crabBehavior(idx,t){
+    const s=scenes[idx],local=t-s.a;
+    const b={x:540,y:1120,bobAmp:8,bobFreq:1,tiltAmp:0.04,tiltBase:0,tiltExtra:0,legAmp:0,legFreq:6,telsonAmp:0,glow:1,ground:1368,dust:0,wound:0,celebrate:0,dodge:0};
+    switch(idx){
+      case 0: // hook — berenang masuk dari bawah, naik perlahan ke tengah
+        b.y=1620-500*easeOut(Math.min(1,local/4));b.bobAmp=6;b.telsonAmp=0.05;b.legAmp=5;break;
+      case 1: case 2: // loading & title — melayang tenang + denyut glow
+        b.bobAmp=6;b.glow=1+0.25*Math.sin(t*2);break;
+      case 3: // ordovisium — merangkak di dasar laut, kiri ke kanan
+        b.x=380+320*Math.min(1,local/9);b.y=1180;b.bobAmp=3;b.legAmp=10;b.legFreq=7;b.dust=1;break;
+      case 4: // devon — berenang mantap
+        b.bobAmp=14;b.bobFreq=1.4;b.telsonAmp=0.09;b.legAmp=6;b.legFreq=8;break;
+      case 5: // perm — menghindar saat boss menyerang (sinkron shake)
+        b.bobAmp=5;b.tiltAmp=0.08;
+        if(t>=33.5&&t<34.5)b.dodge=-130*Math.sin(Math.PI*(t-33.5));
+        else if(t>=38&&t<39)b.dodge=130*Math.sin(Math.PI*(t-38));
+        b.tiltExtra=b.dodge/130*0.12;break;
+      case 6: // trias — menggali ke pasir lalu muncul lagi
+        {const d=Math.sin(Math.min(1,local/7)*Math.PI);b.y=1120+60*d;b.dust=d;b.legAmp=8;b.legFreq=7;}break;
+      case 7: // jura — berenang cepat
+        b.bobAmp=20;b.bobFreq=2;b.telsonAmp=0.12;b.legAmp=8;b.legFreq=10;break;
+      case 8: // kapur — menunduk saat asteroid jatuh, lalu pulih
+        {const d=local<4?smooth(Math.min(1,local/1.5)):1-smooth(Math.min(1,(local-4)/2));
+        b.y=1120+40*d;b.tiltBase=0.10*d;b.tiltAmp=0.03;}break;
+      case 9: // kini — berjalan di pantai
+        b.x=420+240*Math.min(1,local/8);b.y=1180;b.bobAmp=3;b.legAmp=10;b.legFreq=7;b.dust=1;break;
+      case 10: case 11: case 12: case 13: case 14: case 15: // achievement — merayakan
+        b.celebrate=Math.sin(Math.min(1,local/1.2)*Math.PI);b.glow=1+0.4*b.celebrate;b.bobAmp=6;break;
+      case 16: case 17: // meta — diam, bob sangat pelan
+        b.bobAmp=3;b.bobFreq=0.5;b.tiltAmp=0.02;break;
+      case 18: case 19: case 20: // boss manusia — terluka, melambat, miring
+        b.bobAmp=4;b.bobFreq=0.7;b.tiltAmp=0.06;b.tiltBase=0.10;b.wound=1;
+        b.x=540-20*Math.min(1,local/3);break;
+      case 21: // outro — berenang pergi, naik perlahan ke atas
+        b.y=1120-420*easeInOut(Math.min(1,local/10));b.bobAmp=8;b.telsonAmp=0.06;break;
+    }
+    return b;
+  }
+  // Debu/pasir kecil di belakang belangkas saat merangkak/menggali.
+  function dustPuffs(t,x,groundY,strength){
+    ctx.save();
+    for(let i=0;i<5;i++){
+      const p=((t*0.6)+i*0.21)%1;
+      ctx.globalAlpha=(1-p)*0.28*strength;
+      ctx.fillStyle='#c9b18a';
+      ctx.beginPath();ctx.arc(x-100+i*40-p*50,groundY-10-p*36,7+p*10,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+  // Critter lain hanyut di latar saat meta — belangkas diam, mereka bergerak.
+  function drifters(t){
+    const defs=[['TRI',700,0.5],['AMM',900,0.45],['IKAN',1100,0.5]];
+    ctx.save();ctx.globalAlpha=.5;
+    for(let i=0;i<defs.length;i++){
+      const d=defs[i],x=((t*28+i*420)%1240)-80,y=d[1]+Math.sin(t*1.3+i*2)*14,s=d[2];
+      ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+      if(d[0]==='TRI'){ctx.fillStyle='#e6ad72';ctx.beginPath();ctx.ellipse(0,0,90,45,0,0,Math.PI*2);ctx.fill();}
+      else if(d[0]==='AMM'){ctx.strokeStyle='#f3d18a';ctx.lineWidth=20;ctx.beginPath();ctx.arc(0,0,65,0,Math.PI*1.8);ctx.stroke();}
+      else{ctx.fillStyle='#79b4d1';ctx.beginPath();ctx.ellipse(0,0,80,35,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(-70,0);ctx.lineTo(-110,-25);ctx.lineTo(-110,25);ctx.closePath();ctx.fill();}
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   function drawWorld(t,s){
-    const local=t-s.a,era=s.era;
-    background(era,t);
-    // Pixel sun / asteroid / industrial silhouettes are props; the horseshoe crab sprite stays identical.
+    const era=s.era,idx=scenes.indexOf(s);
+    const seg=eraSegAt(t),segIdx=eraSegs.indexOf(seg);
+    // Transisi palet halus: 1 detik pertama segmen era baru, lerp RGB
+    // dari palet era lama ke palet era baru.
+    let pal=PALETTES[era]||PALETTES.now;
+    if(segIdx>0&&t-seg.a<1){
+      const prev=PALETTES[eraSegs[segIdx-1].era]||PALETTES.now;
+      const k=smooth(Math.min(1,(t-seg.a)/1));
+      pal=[mixHex(prev[0],pal[0],k),mixHex(prev[1],pal[1],k)];
+    }
+    const decorFade=Math.min(1,(t-seg.a)/0.8)*Math.min(1,(seg.b-t)/0.8);
+    background(era,t,pal,decorFade);
+    // Asteroid (kapur) dengan fade masuk/keluar.
     if(era==='kapur'&&t>=58&&t<66){
-      ctx.save();ctx.translate(800,480);ctx.rotate(t*1.7);rect(-16,-16,32,32,'#fff0bd');rect(-44,-5,88,10,'#ffb76b');rect(-5,-44,10,88,'#ffb76b');ctx.restore();
+      const af=Math.min(1,(t-58)/0.5)*Math.min(1,(66-t)/0.5);
+      ctx.save();ctx.globalAlpha=af;ctx.translate(800,480);ctx.rotate(t*1.7);rect(-16,-16,32,32,'#fff0bd');rect(-44,-5,88,10,'#ffb76b');rect(-5,-44,10,88,'#ffb76b');ctx.restore();
     }
+    // Siluet industri (human) dengan fade masuk/keluar.
     if(era==='human'){
+      const hf=Math.min(1,(t-107)/0.8)*Math.min(1,(119-t)/0.8);
+      ctx.save();ctx.globalAlpha=hf;
       for(let i=0;i<5;i++){rect(70+i*220,1310+(i%2)*45,100,260,'#111827');rect(90+i*220,1270+(i%2)*45,60,40,'#ff5c7844');}
+      ctx.restore();
     }
-    drawCritters(era,t);
-    // Identical size, shape, and colors in every geological era.
-    // Pseudo-3D: bayangan lembut di bawah (tetap di tanah, menyusut saat
-    // belangkas naik) + miring halus mengikuti gerakan naik-turun.
+    // Critter fade in/out ~0,5 detik saat muncul/hilang (per segmen era).
+    const critFade=Math.min(1,(t-seg.a)/0.5)*Math.min(1,(seg.b-t)/0.5);
+    drawCritters(era,t,critFade);
+    if(idx===16||idx===17)drifters(t);
+    // --- Belangkas: perilaku per adegan + glide antar adegan ---
+    const beh=crabBehavior(idx,t);
     const ph=(t%TOTAL_DURATION)/TOTAL_DURATION*Math.PI*2;
-    const bob=Math.sin(ph)*8;
-    const shF=1-Math.abs(bob)/8*0.18;
-    ctx.save();ctx.globalAlpha=0.22*shF;ctx.fillStyle='#000';
-    ctx.beginPath();ctx.ellipse(540,1368,185*shF,20*shF,0,0,Math.PI*2);ctx.fill();ctx.restore();
-    ctx.save();ctx.translate(540,1120+bob);ctx.rotate(Math.sin(ph)*0.04);
-    drawHorseshoe(0,0,1.45,true);ctx.restore();
+    let cx=beh.x,cy=beh.y+Math.sin(ph*beh.bobFreq)*beh.bobAmp;
+    if(beh.celebrate)cy-=55*beh.celebrate;
+    if(beh.dodge)cx+=beh.dodge;
+    // Glide: 1 detik pertama adegan, meluncur dari posisi frame terakhir
+    // (bukan teleport). Loop wrap (21→0) tidak di-glide — ditutup fade.
+    if(glide.scene!==idx){
+      glide.from=(glide.scene===21&&idx===0)?null:{x:crabPos.x,y:crabPos.y};
+      glide.scene=idx;
+    }
+    if(t-s.a<1&&glide.from){
+      const k=smooth(Math.min(1,(t-s.a)/1));
+      cx=glide.from.x+(cx-glide.from.x)*k;
+      cy=glide.from.y+(cy-glide.from.y)*k;
+    }
+    crabPos={x:cx,y:cy};
+    if(beh.dust)dustPuffs(t,cx,beh.ground,beh.dust);
+    // Bayangan lembut mengikuti x belangkas; menyusut & memudar saat naik.
+    const hgt=beh.ground-cy;
+    const shA=hgt<0?0:0.22*Math.max(0.25,1-hgt/1000);
+    const shS=Math.max(0.4,1-Math.max(0,hgt)/900);
+    if(shA>0.005){
+      ctx.save();ctx.globalAlpha=shA;ctx.fillStyle='#000';
+      ctx.beginPath();ctx.ellipse(cx,beh.ground,185*shS,20*shS,0,0,Math.PI*2);ctx.fill();ctx.restore();
+    }
+    // Kilat merah samar saat terluka (final boss manusia).
+    if(beh.wound){
+      const wg=0.10+0.07*Math.sin(t*3);
+      const rg=ctx.createRadialGradient(cx,cy,40,cx,cy,320);
+      rg.addColorStop(0,`rgba(255,92,120,${wg})`);rg.addColorStop(1,'rgba(255,92,120,0)');
+      ctx.save();ctx.fillStyle=rg;ctx.fillRect(cx-320,cy-320,640,640);ctx.restore();
+    }
+    const tilt=Math.sin(ph*beh.bobFreq)*beh.tiltAmp+(beh.tiltBase||0)+(beh.tiltExtra||0);
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(tilt);
+    drawHorseshoe(0,0,1.45,true,{leg:t*beh.legFreq,legAmp:beh.legAmp,telson:Math.sin(t*2.2)*beh.telsonAmp,glow:beh.glow});
+    ctx.restore();
     pixelText('STILL ONLINE',540,1580,19,colors.cyan,'center');
     if(era==='perm'||era==='kapur'){
       const p=(t%1.2);ctx.save();ctx.globalAlpha=Math.max(0,1-p);rect(0,0,W,H,'#fff');ctx.restore();
@@ -381,7 +542,12 @@
     if(!running)return;
     if(!last)last=now;
     const previous=elapsed;elapsed=((now-startAt)/1000*speed)%TOTAL_DURATION;
-    if(Math.floor(elapsed/2)!==Math.floor(previous/2))flash=.8;
+    // Flash pixel tiap 2 detik, tapi tidak menutupi transisi: dilewati bila
+    // adegan baru saja berganti atau akan berganti (<0,6 detik).
+    if(Math.floor(elapsed/2)!==Math.floor(previous/2)){
+      const sNow=sceneAt(elapsed);
+      if(elapsed-sNow.a>0.6&&sNow.b-elapsed>0.6)flash=.8;
+    }
     render(elapsed);setText(sceneAt(elapsed),elapsed);
     last=now;requestAnimationFrame(tick);
   }
@@ -425,6 +591,7 @@
     get t(){ return running ? elapsed : -1; },
     get playing(){ return running; },
     get scene(){ return running ? sceneAt(elapsed).era : 'start'; },
+    get crab(){ return { x: Math.round(crabPos.x), y: Math.round(crabPos.y) }; },
     get narasi(){ return { aktif: narasiAktif, klip: Object.keys(narasiAudio).length, grup: narAktifId }; }
   };
   // Render poster frame before the user taps MULAI.
