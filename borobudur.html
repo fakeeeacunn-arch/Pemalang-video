@@ -92,8 +92,28 @@ function mulberry32(a) {
 }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function lerp(a, b, t) { return a + (b - a) * t; }
-function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
 function easeInOut(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+/* --- Sistem easing (motion-director: timing tokens) ---
+   easeOutCubic: kemunculan umum (melambat lalu tenang).
+   easeOutBack: elemen padat "mendarat" (overshoot ringan lalu tenang).
+   easeInOut: kamera dan gerak hening (mulai dan berhenti perlahan).
+   easeOutQuart: zoom akhir yang sangat lembut.
+   easeInQuad: pukulan yang dipercepat gravitasi. */
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+function easeInQuad(t) { return t * t; }
+function easeOutQuart(t) { return 1 - Math.pow(1 - t, 4); }
+function easeOutBack(t) { const c1 = 1.2, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+/* seg: kemajuan segmen [t0, t0+d] dengan easing. Default easeOutCubic. */
+function seg(lt, t0, d, ease) {
+  const e = ease || easeOutCubic;
+  return e(clamp((lt - t0) / d, 0, 1));
+}
+/* Gerak yang dikurangi: hormati prefers-reduced-motion (motion-director
+   + web-motion-auditor). Tanpa overshoot, tanpa geser kamera, transisi
+   jadi crossfade lembut. */
+const REDUCED = (typeof window !== "undefined" && window.matchMedia) ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false;
+const EASE_BACK = REDUCED ? easeOutCubic : easeOutBack;
+
 function rgba(hex, a) {
   const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
   return "rgba(" + r + "," + g + "," + b + "," + a + ")";
@@ -320,19 +340,24 @@ function ground(g, y, alpha) {
 function slopeY(x) { return 940 - (x - 100) * (220 / 1680); }
 function drawBatu(g, lt) {
   const p = lt / 6;
-  mist(g, 0, 300, W, 220, 0.5 + 0.08 * Math.sin(lt * 0.8));
+  mist(g, 0, 300, W, 220, 0.5 + (REDUCED ? 0.02 : 0.08) * Math.sin(lt * 0.8));
   mist(g, 0, 620, W, 180, 0.35);
   /* lereng bukit */
   brush(g, cubic([80, 985], [600, 915], [1200, 810], [1820, 705]), 20, 8, 0.7);
   brush(g, cubic([80, 985], [600, 915], [1200, 810], [1820, 705]), 8, 4, 0.5, INK2);
   dryBrush(g, line([200, 990], [1700, 760]), 5, 0.25, INK2, 33);
   /* benang merah: jalur batu menanjak, digambar progresif */
-  const pathFrac = clamp(lt / 5, 0, 1);
+  const pathFrac = seg(lt, 0, 5);
   brush(g, cubic([150, 928], [650, 862], [1150, 782], [1700, 712]), 12, 7, 0.55, INK, pathFrac);
-  /* pekerja: 3 siluet mengusung balok di bahu, berjalan ke kanan */
-  function worker(bx, phase, s, alpha) {
+  /* pekerja: 3 siluet mengusung balok di bahu, berjalan ke kanan.
+     Masuk bertahap (stagger 0,4 dtk): sosok kedua dan ketiga muncul
+     setelah yang pertama, bukan serentak. */
+  function worker(bx, phase, s, alpha, enterT) {
+    alpha *= seg(lt, enterT, 0.8);
+    if (alpha <= 0.01) return;
     const x = bx + lt * 18;
-    const y = slopeY(x) - 4 + Math.sin(lt * 3 + phase) * 3;
+    /* langkah membumi: badan merendah sedikit di tiap pijakan */
+    const y = slopeY(x) - 4 - Math.abs(Math.sin(lt * 3 + phase)) * 2;
     const hipY = y - 52 * s;
     const shY = y - 108 * s;
     const step = Math.sin(lt * 3 + phase);
@@ -357,15 +382,15 @@ function drawBatu(g, lt) {
     /* debu di kaki */
     blot(g, x - 10 * s, y - 6, 26 * s, 0.14 + 0.06 * Math.abs(step), INK3);
   }
-  worker(420, 0, 1.0, 0.95);
-  worker(780, 2.1, 0.85, 0.85);
-  worker(1140, 4.2, 0.7, 0.6);
+  worker(420, 0, 1.0, 0.95, 0);
+  worker(780, 2.1, 0.85, 0.85, 0.4);
+  worker(1140, 4.2, 0.7, 0.6, 0.8);
   /* batu cadangan di kaki bukit */
   brush(g, line([180, 952], [260, 952]), 12, 8, 0.7);
   brush(g, line([180, 952], [180, 920]), 10, 7, 0.7);
   brush(g, line([260, 952], [260, 920]), 10, 7, 0.7);
   brush(g, line([180, 920], [260, 920]), 10, 7, 0.7);
-  eraLabel(g, "ABAD KE-9", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+  eraLabel(g, "ABAD KE-9", seg(lt, 0.3, 0.5) * 0.9);
 }
 
 /* --- Adegan 2: PEMAHAT 6-12.5: memahat panel relief --- */
@@ -387,7 +412,7 @@ function drawPemahat(g, lt) {
   /* arca duduk (Buddha) muncul goresan demi goresan, pusat (760, 640) */
   const cx = 760;
   function strokeAt(t0, drawFn) {
-    const f = clamp((lt - t0) / 0.6, 0, 1);
+    const f = seg(lt, t0, 0.6);
     if (f > 0) drawFn(f);
   }
   /* 1. lingkaran cahaya (halo) di belakang kepala */
@@ -432,9 +457,11 @@ function drawPemahat(g, lt) {
   brush(g, line([sx - 14, sy - 70], [sx - 90, sy - 130]), 12, 6, 0.9);
   brush(g, line([sx - 90, sy - 130], [sx - 200, sy - 210]), 6, 3, 0.95);
   /* lengan kanan + palu: naik turun tiap 0.9 detik, pukul di fase 0.6 */
+  /* Palu: angkat perlahan (ancang-ancang, easeInOut), pukul dipercepat
+     gravitasi (easeInQuad), bukan naik-turun simetris. */
   const cyc = 0.9;
   const ph = (lt % cyc) / cyc;
-  const raise = ph < 0.6 ? easeOut(ph / 0.6) : 1 - easeOut((ph - 0.6) / 0.4);
+  const raise = ph < 0.6 ? easeInOut(ph / 0.6) : 1 - easeInQuad((ph - 0.6) / 0.4);
   const hx = sx - 6 + raise * 30, hy = sy - 80 - raise * 90;
   brush(g, line([sx - 10, sy - 70], [hx, hy]), 12, 6, 0.9);
   brush(g, line([hx, hy], [hx + 26, hy - 14]), 8, 4, 0.95);
@@ -455,9 +482,9 @@ function drawPemahat(g, lt) {
   }
   if (ph > 0.6 && ph < 0.75) splatter(g, chX, chY, 5, 46, 103, 0.6);
   /* benang merah: garis pahat mengalir ke kanan, muncul di 1.5 dtk akhir */
-  const tf = clamp((lt - 5) / 1.5, 0, 1);
+  const tf = seg(lt, 5, 1.5);
   brush(g, cubic([chX, chY], [1250, 700], [1450, 760], [1620, 800]), 5, 18, 0.8, INK, tf);
-  eraLabel(g, "SYAILENDRA", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+  eraLabel(g, "SYAILENDRA", seg(lt, 0.3, 0.5) * 0.9);
 }
 
 /* ---------- candi ---------- */
@@ -583,10 +610,12 @@ function drawCandi(g, lt) {
   brush(g, cubic([480, 905], [900, 850], [1350, 850], [1720, 905]), 18, 10, 0.5);
   /* kemunculan per bagian: alas 0-0.3, tiap teras 0.35 dtk */
   const ap = [];
-  ap[0] = clamp(lt / 0.3, 0, 1);
-  for (let i = 0; i < 6; i++) ap[1 + i] = clamp((lt - (0.3 + i * 0.35)) / 0.35, 0, 1);
-  for (let j = 0; j < 3; j++) ap[7 + j] = clamp((lt - (2.4 + j * 0.35)) / 0.35, 0, 1);
-  ap[10] = clamp((lt - 3.45) / 0.5, 0, 1);
+  /* Kemunculan per bagian dengan easeOutBack: tiap lapis "mendarat"
+     (overshoot ringan lalu tenang). Jeda napas sebelum stupa induk. */
+  ap[0] = seg(lt, 0, 0.3, EASE_BACK);
+  for (let i = 0; i < 6; i++) ap[1 + i] = seg(lt, 0.3 + i * 0.35, 0.35, EASE_BACK);
+  for (let j = 0; j < 3; j++) ap[7 + j] = seg(lt, 2.55 + j * 0.35, 0.35, EASE_BACK);
+  ap[10] = seg(lt, 3.75, 0.5, EASE_BACK);
   temple(g, ap);
   /* stupa lonceng kecil kini digambar di dalam temple(), di atas
      tiap drum, jadi tidak ada lagi panggilan terpisah di sini */
@@ -605,45 +634,49 @@ function drawCandi(g, lt) {
     const seg = line(steps[i], steps[i + 1], 4);
     for (const pt of seg) segPts.push(pt);
   }
-  brush(g, segPts, 6, 14, 0.8, INK, clamp((lt - 0.4) / 4, 0, 1));
-  eraLabel(g, "RUPADHATU", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+  brush(g, segPts, 6, 14, 0.8, INK, seg(lt, 0.4, 4));
+  eraLabel(g, "RUPADHATU", seg(lt, 0.3, 0.5) * 0.9);
 }
 
 /* --- Adegan 4: DASAR SELESAI 19-25: alas lengkap, stupa berlubang --- */
 function drawDasar(g, lt) {
   const p = lt / 6;
-  mist(g, 0, 320, W, 200, 0.35 + 0.05 * Math.sin(lt * 0.6));
+  mist(g, 0, 320, W, 200, 0.35 + (REDUCED ? 0.01 : 0.05) * Math.sin(lt * 0.6));
   ground(g, 905, 1);
   /* candi lengkap, muncul perlahan di 1 detik pertama */
-  const fadeIn = clamp(lt / 1, 0, 1);
+  const fadeIn = seg(lt, 0, 1);
   const savedMul = alphaMul;
   alphaMul = savedMul * fadeIn;
   temple(g, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
   alphaMul = savedMul;
   /* burung melintas pelan */
   for (let i = 0; i < 2; i++) {
-    const bx = lerp(300 + i * 200, 1600 + i * 120, clamp((lt - i * 1.2) / 4.5, 0, 1));
+    const bx = lerp(300 + i * 200, 1600 + i * 120, seg(lt, i * 1.2, 4.5, easeInOut));
     const by = 260 + i * 60 + Math.sin(lt * 1.5 + i) * 12;
     brush(g, quad([bx - 18, by], [bx, by - 10], [bx + 18, by]), 5, 2, 0.6, INK2);
+    /* follow-through: bulu ekor tertinggal 0,15 detik di belakang badan */
+    const tx = lerp(300 + i * 200, 1600 + i * 120, seg(lt - 0.15, i * 1.2, 4.5, easeInOut));
+    const ty = 260 + i * 60 + Math.sin((lt - 0.15) * 1.5 + i) * 12;
+    brush(g, quad([tx - 26, ty + 2], [tx - 14, ty - 2], [tx - 4, ty + 4]), 4, 2, 0.35, INK2);
   }
   /* stupa berlubang pertama, besar, di depan kanan (1640, 880):
      alas candi kini selebar 1500, jadi stupa digeser ke kanan supaya
      tidak menutupi teras */
   const stX = 1640, stY = 880, stS = 1.3;
   /* arca di dalam: tampak samar lewat lubang */
-  const buddhaA = 0.55 * clamp((lt - 1.2) / 1, 0, 1);
+  const buddhaA = 0.55 * seg(lt, 1.2, 1);
   blot(g, stX, stY - 108 * stS, 16 * stS, buddhaA, INK2);
   brush(g, quad([stX - 8 * stS, stY - 92 * stS], [stX - 30 * stS, stY - 40 * stS], [stX - 26 * stS, stY - 8 * stS]), 14 * stS, 8 * stS, buddhaA, INK2);
   brush(g, quad([stX + 8 * stS, stY - 92 * stS], [stX + 30 * stS, stY - 40 * stS], [stX + 26 * stS, stY - 8 * stS]), 14 * stS, 8 * stS, buddhaA, INK2);
   /* benang merah: lengkung lonceng digambar sebagai satu sapuan */
-  const bellFrac = clamp(lt / 1.2, 0, 1);
+  const bellFrac = seg(lt, 0, 1.2);
   brush(g, cubic([stX - 66 * stS, stY], [stX - 74 * stS, stY - 72 * stS], [stX - 38 * stS, stY - 122 * stS], [stX, stY - 132 * stS]), 16 * stS, 9 * stS, 0.95, INK, bellFrac);
   brush(g, cubic([stX + 66 * stS, stY], [stX + 74 * stS, stY - 72 * stS], [stX + 38 * stS, stY - 122 * stS], [stX, stY - 132 * stS]), 16 * stS, 9 * stS, 0.95, INK, bellFrac);
   brush(g, line([stX - 66 * stS, stY], [stX + 66 * stS, stY]), 12 * stS, 8 * stS, 0.9, INK, bellFrac);
   brush(g, line([stX, stY - 132 * stS], [stX, stY - 164 * stS]), 8 * stS, 4 * stS, 0.95, INK, clamp((bellFrac - 0.6) / 0.4, 0, 1));
   /* lubang-lubang wajik: warna kertas menembus lonceng */
   const holes = [[-30, -70], [30, -70], [0, -40], [-30, -20], [30, -20]];
-  const holeA = clamp((lt - 1.0) / 0.8, 0, 1);
+  const holeA = seg(lt, 1.0, 0.8);
   for (const [hx, hy] of holes) {
     if (holeA <= 0) break;
     g.save();
@@ -656,7 +689,7 @@ function drawDasar(g, lt) {
     g.restore();
   }
   /* alas stupa */
-  brush(g, line([stX - 78 * stS, stY + 4], [stX + 78 * stS, stY + 4]), 12 * stS, 8 * stS, 0.8, INK2, clamp((lt - 0.5) / 0.5, 0, 1));
+  brush(g, line([stX - 78 * stS, stY + 4], [stX + 78 * stS, stY + 4]), 12 * stS, 8 * stS, 0.8, INK2, seg(lt, 0.5, 0.5));
   /* rumput + balok jatuh di kiri depan, di luar alas yang dilebarkan */
   dryBrush(g, line([80, 905], [100, 852]), 6, 0.5, INK2, 131);
   dryBrush(g, line([120, 905], [140, 864]), 6, 0.5, INK2, 132);
@@ -664,7 +697,7 @@ function drawDasar(g, lt) {
   brush(g, line([60, 900], [60, 872]), 9, 6, 0.6);
   brush(g, line([140, 900], [140, 872]), 9, 6, 0.6);
   brush(g, line([60, 872], [140, 872]), 9, 6, 0.6);
-  eraLabel(g, "STUPA PERTAMA", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+  eraLabel(g, "STUPA PERTAMA", seg(lt, 0.3, 0.5) * 0.9);
 }
 
 /* ---------- BABAK 2: KEJAYAAN (t 25-50) ---------- */
@@ -744,7 +777,7 @@ function attendant(g, ax, ay, s, alpha, frac, mirror) {
    Muncul goresan demi goresan mulai lt = f0. */
 function seatedBuddha(g, cx, yBase, s, alpha, f0, lt) {
   function strokeAt(t0, drawFn) {
-    const f = clamp((lt - t0) / 0.6, 0, 1);
+    const f = seg(lt, t0, 0.6);
     if (f > 0) drawFn(f);
   }
   const X = function (dx) { return cx + dx * s; };
@@ -847,10 +880,10 @@ function drawPeziarah(g, lt) {
     const seg = line(steps[i], steps[i + 1], 4);
     for (const pt of seg) segPts.push(pt);
   }
-  brush(g, segPts, 6, 12, 0.75, INK, clamp(lt / 3.5, 0, 1));
+  brush(g, segPts, 6, 12, 0.75, INK, seg(lt, 0, 3.5));
   /* peziarah: 5 sosok berjalan pelan ke atas; tiap sosok muncul saat
      jalur tergambar sampai posisinya, tak pernah melayang */
-  const pathFrac = clamp(lt / 3.5, 0, 1);
+  const pathFrac = seg(lt, 0, 3.5);
   const offs = [0.06, 0.26, 0.46, 0.66, 0.86];
   for (let i = 0; i < offs.length; i++) {
     const appear = clamp((pathFrac - offs[i]) / 0.05, 0, 1);
@@ -860,7 +893,7 @@ function drawPeziarah(g, lt) {
     const s = 0.65 + (1 - f) * 0.3;
     pilgrim(g, pos[0], pos[1], s, (0.95 - i * 0.08) * appear, i * 1.7, lt);
   }
-  eraLabel(g, "PRADAKSINA", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+  eraLabel(g, "PRADAKSINA", seg(lt, 0.3, 0.5) * 0.9);
 }
 
 /* --- Adegan 6: RELIEF 31-37: panel kisah muncul goresan demi goresan --- */
@@ -869,48 +902,48 @@ function drawRelief(g, lt) {
   mist(g, 0, 280, W, 200, 0.35);
   ground(g, 905, 1);
   const px0 = 280, px1 = 1640, py0 = 360, py1 = 840;
-  const ff = clamp(lt / 0.6, 0, 1);
+  const ff = seg(lt, 0, 0.6);
   brush(g, line([px0, py0], [px1, py0]), 14, 9, 0.9, INK, ff);
   brush(g, line([px0, py1], [px1, py1]), 14, 9, 0.9, INK, ff);
   brush(g, line([px0, py0], [px0, py1]), 14, 9, 0.9, INK, ff);
   brush(g, line([px1, py0], [px1, py1]), 14, 9, 0.9, INK, ff);
   dryBrush(g, line([px0 + 20, 400], [px1 - 20, 396]), 5, 0.25, INK2, 201);
   /* garis kisah atas: mengalir dari kiri ke kanan */
-  brush(g, cubic([340, 430], [700, 400], [1100, 440], [1580, 415]), 7, 4, 0.6, INK2, clamp((lt - 0.5) / 1.5, 0, 1));
+  brush(g, cubic([340, 430], [700, 400], [1100, 440], [1580, 415]), 7, 4, 0.6, INK2, seg(lt, 0.5, 1.5));
   /* gajah Jataka kiri */
-  elephant(g, 500, 780, 0.85, 0.95, clamp((lt - 0.8) / 0.9, 0, 1));
+  elephant(g, 500, 780, 0.85, 0.95, seg(lt, 0.8, 0.9));
   /* pengiring kiri */
-  attendant(g, 760, 790, 0.85, 0.95, clamp((lt - 2.2) / 0.8, 0, 1), false);
+  attendant(g, 760, 790, 0.85, 0.95, seg(lt, 2.2, 0.8), false);
   /* Buddha di tengah */
   seatedBuddha(g, 960, 790, 0.62, 0.95, 1.4, lt);
   /* pengiring kanan */
-  attendant(g, 1160, 790, 0.85, 0.95, clamp((lt - 3.0) / 0.8, 0, 1), true);
+  attendant(g, 1160, 790, 0.85, 0.95, seg(lt, 3.0, 0.8), true);
   /* rusa Jataka kanan */
-  deer(g, 1420, 780, 0.85, 0.95, clamp((lt - 3.8) / 0.9, 0, 1));
+  deer(g, 1420, 780, 0.85, 0.95, seg(lt, 3.8, 0.9));
   /* garis kisah bawah */
-  brush(g, cubic([340, 815], [800, 795], [1200, 820], [1580, 800]), 7, 4, 0.6, INK2, clamp((lt - 4.8) / 1.2, 0, 1));
-  eraLabel(g, "RELIEF", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+  brush(g, cubic([340, 815], [800, 795], [1200, 820], [1580, 800]), 7, 4, 0.6, INK2, seg(lt, 4.8, 1.2));
+  eraLabel(g, "RELIEF", seg(lt, 0.3, 0.5) * 0.9);
 }
 
 /* --- Adegan 7: STUPA BERLUBANG 37-44: 72 stupa di teras melingkar --- */
 function drawStupa(g, lt) {
   const p = lt / 7;
-  mist(g, -200 + Math.sin(lt * 0.3) * 40, 630, W + 400, 120, 0.3);
+  mist(g, -200 + Math.sin(lt * 0.3) * (REDUCED ? 8 : 40), 630, W + 400, 120, 0.3);
   mist(g, 0, 790, W, 110, 0.25);
   ground(g, 905, 1);
   brush(g, cubic([700, 905], [950, 830], [1250, 830], [1500, 905]), 18, 10, 0.5);
   /* 3 teras melingkar, besar dan rendah, alasnya menjejak bukit */
-  circTerrace(g, 760, 784, 830, clamp(lt / 0.5, 0, 1));
-  circTerrace(g, 640, 734, 780, clamp((lt - 0.5) / 0.5, 0, 1));
-  circTerrace(g, 520, 684, 730, clamp((lt - 1.0) / 0.5, 0, 1));
+  circTerrace(g, 760, 784, 830, seg(lt, 0, 0.5));
+  circTerrace(g, 640, 734, 780, seg(lt, 0.5, 0.5));
+  circTerrace(g, 520, 684, 730, seg(lt, 1.0, 0.5));
   /* stupa berlubang di tiap teras */
-  perforatedStupa(g, 640, 830, 1.3, 0.95, clamp((lt - 0.6) / 0.6, 0, 1), 0.5);
-  perforatedStupa(g, 960, 830, 1.3, 0.95, clamp((lt - 1.0) / 0.6, 0, 1), 0.55);
-  perforatedStupa(g, 1280, 830, 1.3, 0.95, clamp((lt - 1.4) / 0.6, 0, 1), 0.5);
-  perforatedStupa(g, 780, 780, 1.2, 0.95, clamp((lt - 1.8) / 0.6, 0, 1), 0.45);
-  perforatedStupa(g, 1140, 780, 1.2, 0.95, clamp((lt - 2.2) / 0.6, 0, 1), 0.45);
-  perforatedStupa(g, 960, 730, 1.1, 0.9, clamp((lt - 2.6) / 0.6, 0, 1), 0.35);
-  eraLabel(g, "72 STUPA", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+  perforatedStupa(g, 640, 830, 1.3, 0.95, seg(lt, 0.6, 0.6), 0.5);
+  perforatedStupa(g, 960, 830, 1.3, 0.95, seg(lt, 1.0, 0.6), 0.55);
+  perforatedStupa(g, 1280, 830, 1.3, 0.95, seg(lt, 1.4, 0.6), 0.5);
+  perforatedStupa(g, 780, 780, 1.2, 0.95, seg(lt, 1.8, 0.6), 0.45);
+  perforatedStupa(g, 1140, 780, 1.2, 0.95, seg(lt, 2.2, 0.6), 0.45);
+  perforatedStupa(g, 960, 730, 1.1, 0.9, seg(lt, 2.6, 0.6), 0.35);
+  eraLabel(g, "72 STUPA", seg(lt, 0.3, 0.5) * 0.9);
 }
 
 /* --- Adegan 8: PUNCAK 44-50: stupa induk, langit kosong, hening --- */
@@ -918,15 +951,19 @@ function drawPuncak(g, lt) {
   const p = lt / 6;
   mist(g, 0, 800, W, 100, 0.2);
   /* benang merah: satu garis horizon panjang, kiri ke kanan */
-  brush(g, cubic([120, 880], [700, 868], [1300, 884], [1800, 872]), 12, 6, 0.6, INK, clamp(lt / 1.5, 0, 1));
+  brush(g, cubic([120, 880], [700, 868], [1300, 884], [1800, 872]), 12, 6, 0.6, INK, seg(lt, 0, 1.5));
   dryBrush(g, line([200, 906], [1700, 900]), 5, 0.25, INK2, 211);
   /* stupa induk bangkit dari horizon */
-  mainStupa(g, 960, 880, 2.6, 1, clamp((lt - 0.8) / 2.2, 0, 1));
+  mainStupa(g, 960, 880, 2.6, 1, seg(lt, 0.8, 2.2));
   /* satu burung jauh melintas, sangat samar */
-  const bx = lerp(400, 1500, clamp((lt - 1.5) / 4.5, 0, 1));
+  const bx = lerp(400, 1500, seg(lt, 1.5, 4.5, easeInOut));
   const by = 330 + Math.sin(lt * 1.2) * 10;
   brush(g, quad([bx - 16, by], [bx, by - 9], [bx + 16, by]), 5, 2, 0.4, INK2);
-  eraLabel(g, "ARUPADHATU", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+  /* follow-through: bulu ekor tertinggal 0,15 detik di belakang badan */
+  const tx = lerp(400, 1500, seg(lt - 0.15, 1.5, 4.5, easeInOut));
+  const ty = 330 + Math.sin((lt - 0.15) * 1.2) * 10;
+  brush(g, quad([tx - 24, ty + 2], [tx - 12, ty - 2], [tx - 2, ty + 4]), 4, 2, 0.25, INK2);
+  eraLabel(g, "ARUPADHATU", seg(lt, 0.3, 0.5) * 0.9);
 }
 
 /* ---------- adegan + kamera + transisi ---------- */
@@ -934,25 +971,33 @@ function drawPuncak(g, lt) {
    adegan terakhir. */
 const SCENES = [
   { a: 0, b: 6, draw: drawBatu, cam: { s0: 1.0, s1: 1.04, x0: 20, x1: -30, y0: 0, y1: 0 } },
-  { a: 6, b: 12.5, draw: drawPemahat, cam: { s0: 1.02, s1: 1.06, x0: -20, x1: 10, y0: 0, y1: 0 } },
+  /* pemahat: kamera mendekat ke panel (pusat 760,640, kiri-bawah tengah) */
+  { a: 6, b: 12.5, draw: drawPemahat, cam: { s0: 1.02, s1: 1.07, x0: -20, x1: 60, y0: 0, y1: -30 } },
   { a: 12.5, b: 19, draw: drawCandi, cam: { s0: 1.08, s1: 1.0, x0: 0, x1: 0, y0: 10, y1: 0 } },
   { a: 19, b: 25, draw: drawDasar, cam: { s0: 1.03, s1: 1.0, x0: 0, x1: 0, y0: 0, y1: 0 } },
   { a: 25, b: 31, draw: drawPeziarah, cam: { s0: 1.05, s1: 1.0, x0: 0, x1: 0, y0: 15, y1: -15 } },
   { a: 31, b: 37, draw: drawRelief, cam: { s0: 1.0, s1: 1.07, x0: 0, x1: 0, y0: 0, y1: 0 } },
   { a: 37, b: 44, draw: drawStupa, cam: { s0: 1.05, s1: 1.0, x0: 0, x1: 0, y0: 8, y1: 0 } },
-  { a: 44, b: 50, draw: drawPuncak, cam: { s0: 1.08, s1: 1.0, x0: 0, x1: 0, y0: 10, y1: 0 } }
+  /* puncak: zoom-out paling lembut (easeOutQuart), hening */
+  { a: 44, b: 50, draw: drawPuncak, cam: { s0: 1.08, s1: 1.0, x0: 0, x1: 0, y0: 10, y1: 0, ease: easeOutQuart } }
 ];
 function sceneIndex(t) {
   for (let i = 0; i < SCENES.length; i++) if (t < SCENES[i].b) return i;
   return SCENES.length - 1;
 }
 function applyCamera(i, lt) {
+  /* Gerak yang dikurangi: kamera diam (konten tetap terbaca). */
+  if (REDUCED) return;
   const c = SCENES[i].cam;
   const dur = SCENES[i].b - SCENES[i].a;
   const p = clamp(lt / dur, 0, 1);
-  const s = lerp(c.s0, c.s1, easeInOut(p));
-  const x = lerp(c.x0, c.x1, easeInOut(p));
-  const y = lerp(c.y0, c.y1, easeInOut(p));
+  /* Easing per adegan (default easeInOut): kamera mulai dan berhenti
+     perlahan, tidak pernah bergerak dengan kecepatan konstan. */
+  const e = c.ease || easeInOut;
+  const ep = e(p);
+  const s = lerp(c.s0, c.s1, ep);
+  const x = lerp(c.x0, c.x1, ep);
+  const y = lerp(c.y0, c.y1, ep);
   ctx.translate(W / 2, H / 2);
   ctx.scale(s, s);
   ctx.translate(-W / 2 + x, -H / 2 + y);
@@ -1007,8 +1052,10 @@ function render(t) {
   applyCamera(i, lt);
   ctx.drawImage(paperCanvas, 0, 0);
   if (i > 0 && lt < 0.5) {
-    const p = lt / 0.5;
-    if (i === 2 || i === 4 || i === 6) {
+    /* Transisi dengan easing: mulai dan berhenti perlahan, bukan
+       potongan kasar. Gerak dikurangi: semua transisi jadi crossfade. */
+    const p = REDUCED ? lt / 0.5 : easeInOut(lt / 0.5);
+    if (REDUCED || i === 2 || i === 4 || i === 6) {
       /* bleed: adegan lama memudar, adegan baru muncul */
       alphaMul = 1 - p;
       SCENES[i - 1].draw(ctx, SCENES[i - 1].b - SCENES[i - 1].a);
@@ -1047,8 +1094,9 @@ let started = false;
 let done = false;
 let t = 0;
 let lastTs = 0;
+let rafId = 0;
 function tick(ts) {
-  if (!started) return;
+  if (!started) { rafId = 0; return; }
   if (!lastTs) lastTs = ts;
   const dt = Math.min(0.1, (ts - lastTs) / 1000);
   lastTs = ts;
@@ -1058,7 +1106,7 @@ function tick(ts) {
   }
   render(t);
   window.__boro = { t: +t.toFixed(2), scene: sceneIndex(t), started: started, done: done };
-  if (started) requestAnimationFrame(tick);
+  rafId = started ? requestAnimationFrame(tick) : 0;
 }
 function start(fromT) {
   t = fromT || 0;
@@ -1067,7 +1115,10 @@ function start(fromT) {
   started = true;
   startScreen.hidden = true;
   stage.classList.add("playing");
-  requestAnimationFrame(tick);
+  /* Interupsi: batalkan frame tertunda supaya tidak ada dua loop yang
+     berjalan dan menggandakan waktu. */
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = requestAnimationFrame(tick);
 }
 startBtn.addEventListener("click", function () { start(0); });
 document.addEventListener("keydown", function (e) {
