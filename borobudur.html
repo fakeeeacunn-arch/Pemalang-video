@@ -420,15 +420,19 @@ function drawPemahat(g, lt) {
     brush(g, cubic([cx - 95, 520], [cx - 110, 430], [cx - 60, 380], [cx, 370]), 8, 5, 0.7, INK2, f);
     brush(g, cubic([cx, 370], [cx + 60, 380], [cx + 110, 430], [cx + 95, 520]), 8, 5, 0.7, INK2, f);
   });
-  /* 2. kepala + ushnisha */
+  /* 2. kepala + ushnisha membulat + telinga panjang (foto Tuan 04) */
   strokeAt(1.2, function (f) {
     blot(g, cx, 470, 34 * f, 0.9 * f, INK);
-    brush(g, quad([cx - 8, 442], [cx, 424], [cx + 8, 442]), 12, 5, 0.9, INK, f);
+    blot(g, cx, 432, 13 * f, 0.9 * f, INK);
+    brush(g, quad([cx - 14, 438], [cx, 418], [cx + 14, 438]), 14, 6, 0.9, INK, f);
+    brush(g, line([cx - 32, 478], [cx - 38, 528]), 5, 2, 0.9, INK, f);
+    brush(g, line([cx + 32, 478], [cx + 38, 528]), 5, 2, 0.9, INK, f);
   });
-  /* 3. bahu dan jubah */
+  /* 3. bahu kiri telanjang, jubah menutupi bahu kanan + tepi diagonal */
   strokeAt(1.9, function (f) {
-    brush(g, cubic([cx - 30, 500], [cx - 90, 560], [cx - 110, 660], [cx - 100, 740]), 20, 12, 0.9, INK, f);
-    brush(g, cubic([cx + 30, 500], [cx + 90, 560], [cx + 110, 660], [cx + 100, 740]), 20, 12, 0.9, INK, f);
+    brush(g, cubic([cx - 30, 500], [cx - 78, 560], [cx - 96, 660], [cx - 100, 740]), 14, 10, 0.9, INK, f);
+    brush(g, cubic([cx + 30, 500], [cx + 96, 560], [cx + 116, 660], [cx + 104, 740]), 22, 12, 0.9, INK, f);
+    brush(g, line([cx - 28, 512], [cx + 62, 650]), 7, 4, 0.9, INK2, f);
   });
   /* 4. kaki bersila (lotus) */
   strokeAt(2.6, function (f) {
@@ -436,9 +440,10 @@ function drawPemahat(g, lt) {
     brush(g, quad([cx + 100, 740], [cx + 40, 790], [cx, 780]), 22, 12, 0.9, INK, f);
     brush(g, quad([cx - 60, 800], [cx, 812], [cx + 60, 800]), 14, 8, 0.85, INK2, f);
   });
-  /* 5. tangan di pangkuan (dhyana mudra) */
+  /* 5. tangan dhyana: telapak bertumpu di pangkuan seperti mangkuk */
   strokeAt(3.3, function (f) {
-    brush(g, line([cx - 44, 700], [cx + 44, 700]), 10, 6, 0.9, INK, f);
+    brush(g, quad([cx - 44, 688], [cx, 712], [cx + 44, 688]), 10, 6, 0.9, INK, f);
+    brush(g, line([cx - 30, 702], [cx + 30, 702]), 5, 3, 0.9, INK2, f);
   });
   /* 6. kelopak teratai di alas */
   strokeAt(4.0, function (f) {
@@ -546,6 +551,24 @@ function temple(g, ap) {
       dryBrush(g, line([x, yTop + 8], [x, yTop + 20]), 4, 0.35 * a, INK2, 41 + i * 4 + k);
     }
   }
+  /* Tangga utama di tengah muka depan (rujuk foto Tuan 01): pita
+     vertikal dengan anak tangga di tiap tingkat teras. Tumbuh
+     dari bawah ke atas mengikuti kemunculan teras. */
+  const stairFrac = (ap[1] + ap[2] + ap[3] + ap[4] + ap[5] + ap[6]) / 6;
+  if (stairFrac > 0) {
+    const stL = cx - 36, stR = cx + 36;
+    g.save();
+    g.globalAlpha = 0.05 * stairFrac * alphaMul;
+    g.fillStyle = INK3;
+    g.fillRect(stL, 692, 72, 213);
+    g.restore();
+    brush(g, line([stL, 905], [stL, 692]), 8, 6, 0.7, INK, stairFrac);
+    brush(g, line([stR, 905], [stR, 692]), 8, 6, 0.7, INK, stairFrac);
+    for (let j = 0; j < 6; j++) {
+      const ty = 860 - j * 28;
+      brush(g, line([stL, ty], [stR, ty]), 6, 4, 0.6, INK, ap[1 + j]);
+    }
+  }
   /* 3 teras melingkar: drum padat setinggi 28 + stupa lonceng kecil
      di atas tiap drum (kiri-kanan; tengah drum ke-3 untuk stupa induk) */
   for (let j = 0; j < 3; j++) {
@@ -583,22 +606,40 @@ function drum(g, w, yTop, yBot, a) {
   brush(g, line([cx - w / 2, yTop + 12], [cx - w / 2, yBot]), 10, 7, 0.85, INK, a);
   brush(g, line([cx + w / 2, yTop + 12], [cx + w / 2, yBot]), 10, 7, 0.85, INK, a);
   brush(g, line([cx - w / 2, yBot], [cx + w / 2, yBot]), 10, 7, 0.85, INK, a);
+  /* lantai batu berpola (sugesti susunan batu, rujuk foto Tuan 03) */
+  const rndD = mulberry32(71 + Math.round(w));
+  for (let k = 0; k < 5; k++) {
+    const x = cx - w / 2 + 60 + k * ((w - 120) / 4) + (rndD() - 0.5) * 20;
+    dryBrush(g, line([x, yTop + 2], [x + 18, yTop + 1]), 3, 0.3 * a, INK2, 71 + k);
+  }
+  /* susunan balok batu di dinding drum */
+  dryBrush(g, line([cx - w / 2 + 20, yBot - 9], [cx + w / 2 - 20, yBot - 9]), 4, 0.3 * a, INK2, 79);
 }
-/* Stupa lonceng kecil di (x, yDasar): lonceng mengembang di bawah
-   dan meruncing ke puncak, cincin alas bertingkat, finial runcing
-   yang tinggi (rujuk ref-stupas.jpg). */
+/* Stupa lonceng kecil di (x, yDasar): lonceng MEMBULAT seperti foto
+   Tuan 03/06: mengembang di bawah, membulat ke puncak, bukan
+   runcing; alas berundak berlapis; finial TINGGI dan RUNCING
+   (menara meruncing, bukan tangkai tipis). */
 function bellStupa(g, x, yBase, s, alpha, frac) {
   if (frac === undefined) frac = 1;
   if (frac <= 0) return;
-  brush(g, cubic([x - 40 * s, yBase], [x - 44 * s, yBase - 30 * s], [x - 26 * s, yBase - 62 * s], [x, yBase - 76 * s]), 10 * s, 6 * s, alpha, INK, frac);
-  brush(g, cubic([x + 40 * s, yBase], [x + 44 * s, yBase - 30 * s], [x + 26 * s, yBase - 62 * s], [x, yBase - 76 * s]), 10 * s, 6 * s, alpha, INK, frac);
-  brush(g, line([x - 40 * s, yBase], [x + 40 * s, yBase]), 8 * s, 5 * s, alpha, INK, frac);
-  brush(g, line([x - 46 * s, yBase + 4 * s], [x + 46 * s, yBase + 4 * s]), 6 * s, 4 * s, alpha, INK, frac);
+  /* alas berundak berlapis (3 cincin batu, makin ke bawah makin lebar) */
+  brush(g, line([x - 52 * s, yBase + 8 * s], [x + 52 * s, yBase + 8 * s]), 6 * s, 4 * s, alpha, INK, frac);
+  brush(g, line([x - 48 * s, yBase + 2 * s], [x + 48 * s, yBase + 2 * s]), 7 * s, 5 * s, alpha, INK, frac);
+  brush(g, line([x - 44 * s, yBase - 4 * s], [x + 44 * s, yBase - 4 * s]), 8 * s, 5 * s, alpha, INK, frac);
+  /* lonceng membulat: lebar maksimum di sepertiga bawah, membulat ke puncak */
+  brush(g, cubic([x - 44 * s, yBase - 4 * s], [x - 52 * s, yBase - 30 * s], [x - 40 * s, yBase - 56 * s], [x - 12 * s, yBase - 68 * s]), 10 * s, 6 * s, alpha, INK, frac);
+  brush(g, cubic([x + 44 * s, yBase - 4 * s], [x + 52 * s, yBase - 30 * s], [x + 40 * s, yBase - 56 * s], [x + 12 * s, yBase - 68 * s]), 10 * s, 6 * s, alpha, INK, frac);
+  brush(g, quad([x - 12 * s, yBase - 68 * s], [x, yBase - 76 * s], [x + 12 * s, yBase - 68 * s]), 8 * s, 5 * s, alpha, INK, frac);
   /* finial muncul belakangan (setelah lonceng 60% jadi) supaya tidak
      melayang sebelum loncengnya ada */
   const finF = clamp((frac - 0.6) / 0.4, 0, 1);
-  brush(g, line([x, yBase - 76 * s], [x, yBase - 108 * s]), 6 * s, 3 * s, alpha, INK, finF);
-  brush(g, line([x - 8 * s, yBase - 100 * s], [x + 8 * s, yBase - 100 * s]), 5 * s, 2 * s, alpha, INK, finF);
+  if (finF > 0) {
+    /* alas persegi kecil di puncak lonceng */
+    brush(g, line([x - 10 * s, yBase - 74 * s], [x + 10 * s, yBase - 74 * s]), 6 * s, 4 * s, alpha, INK, finF);
+    brush(g, line([x - 8 * s, yBase - 80 * s], [x + 8 * s, yBase - 80 * s]), 5 * s, 3 * s, alpha, INK, finF);
+    /* menara meruncing tinggi: sapuan yang menipis ke ujung */
+    brush(g, line([x, yBase - 80 * s], [x, yBase - 142 * s]), 14 * s, 2 * s, alpha, INK, finF);
+  }
 }
 
 /* --- Adegan 3: CANDI MENINGGI 12.5-19: naik lapis demi lapis --- */
@@ -663,19 +704,24 @@ function drawDasar(g, lt) {
      alas candi kini selebar 1500, jadi stupa digeser ke kanan supaya
      tidak menutupi teras */
   const stX = 1640, stY = 880, stS = 1.3;
-  /* arca di dalam: tampak samar lewat lubang */
+  /* arca di dalam: tampak samar lewat lubang; kepala + ushnisha +
+     jubah + tangan dhyana (rujuk foto Tuan 04) */
   const buddhaA = 0.55 * seg(lt, 1.2, 1);
   blot(g, stX, stY - 108 * stS, 16 * stS, buddhaA, INK2);
+  blot(g, stX, stY - 126 * stS, 7 * stS, buddhaA, INK2);
   brush(g, quad([stX - 8 * stS, stY - 92 * stS], [stX - 30 * stS, stY - 40 * stS], [stX - 26 * stS, stY - 8 * stS]), 14 * stS, 8 * stS, buddhaA, INK2);
   brush(g, quad([stX + 8 * stS, stY - 92 * stS], [stX + 30 * stS, stY - 40 * stS], [stX + 26 * stS, stY - 8 * stS]), 14 * stS, 8 * stS, buddhaA, INK2);
+  brush(g, line([stX - 20 * stS, stY - 34 * stS], [stX + 20 * stS, stY - 34 * stS]), 6 * stS, 3 * stS, buddhaA, INK2);
   /* benang merah: lengkung lonceng digambar sebagai satu sapuan */
   const bellFrac = seg(lt, 0, 1.2);
   brush(g, cubic([stX - 66 * stS, stY], [stX - 74 * stS, stY - 72 * stS], [stX - 38 * stS, stY - 122 * stS], [stX, stY - 132 * stS]), 16 * stS, 9 * stS, 0.95, INK, bellFrac);
   brush(g, cubic([stX + 66 * stS, stY], [stX + 74 * stS, stY - 72 * stS], [stX + 38 * stS, stY - 122 * stS], [stX, stY - 132 * stS]), 16 * stS, 9 * stS, 0.95, INK, bellFrac);
   brush(g, line([stX - 66 * stS, stY], [stX + 66 * stS, stY]), 12 * stS, 8 * stS, 0.9, INK, bellFrac);
   brush(g, line([stX, stY - 132 * stS], [stX, stY - 164 * stS]), 8 * stS, 4 * stS, 0.95, INK, clamp((bellFrac - 0.6) / 0.4, 0, 1));
-  /* lubang-lubang wajik: warna kertas menembus lonceng */
-  const holes = [[-30, -70], [30, -70], [0, -40], [-30, -20], [30, -20]];
+  /* lubang-lubang wajik BESAR berpola teratur (rujuk foto Tuan 06):
+     5 baris, makin ke puncak makin rapat ke tengah mengikuti
+     lengkung lonceng */
+  const holes = [[-20, -110], [20, -110], [-38, -88], [0, -88], [38, -88], [-50, -64], [-17, -64], [17, -64], [50, -64], [-38, -40], [0, -40], [38, -40], [-50, -18], [-17, -18], [17, -18], [50, -18]];
   const holeA = seg(lt, 1.0, 0.8);
   for (const [hx, hy] of holes) {
     if (holeA <= 0) break;
@@ -684,7 +730,7 @@ function drawDasar(g, lt) {
     g.fillStyle = PAPER;
     g.translate(stX + hx * stS, stY + hy * stS);
     g.rotate(Math.PI / 4);
-    const hs = 13 * stS;
+    const hs = 15 * stS;
     g.fillRect(-hs / 2, -hs / 2, hs, hs);
     g.restore();
   }
@@ -788,11 +834,20 @@ function seatedBuddha(g, cx, yBase, s, alpha, f0, lt) {
   });
   strokeAt(f0 + 0.7, function (f) {
     blot(g, cx, Y(-360), 34 * s * f, alpha * f, INK);
-    brush(g, quad([X(-8), Y(-388)], [X(0), Y(-406)], [X(8), Y(-388)]), 12 * s, 5 * s, alpha, INK, f);
+    /* ushnisha: tonjolan kepala yang membulat (foto Tuan 04) */
+    blot(g, cx, Y(-396), 14 * s * f, alpha * f, INK);
+    brush(g, quad([X(-14), Y(-392)], [X(0), Y(-412)], [X(14), Y(-392)]), 14 * s, 6 * s, alpha, INK, f);
+    /* telinga panjang menjuntai ke bahu */
+    brush(g, line([X(-32), Y(-372)], [X(-38), Y(-322)]), 5 * s, 2 * s, alpha, INK, f);
+    brush(g, line([X(32), Y(-372)], [X(38), Y(-322)]), 5 * s, 2 * s, alpha, INK, f);
   });
   strokeAt(f0 + 1.4, function (f) {
-    brush(g, cubic([X(-30), Y(-330)], [X(-90), Y(-270)], [X(-110), Y(-170)], [X(-100), Y(-90)]), 20 * s, 12 * s, alpha, INK, f);
-    brush(g, cubic([X(30), Y(-330)], [X(90), Y(-270)], [X(110), Y(-170)], [X(100), Y(-90)]), 20 * s, 12 * s, alpha, INK, f);
+    /* bahu kiri telanjang (foto Tuan 04): lekuk halus tanpa jubah */
+    brush(g, cubic([X(-30), Y(-330)], [X(-78), Y(-280)], [X(-96), Y(-170)], [X(-100), Y(-90)]), 14 * s, 10 * s, alpha, INK, f);
+    /* jubah menutupi bahu kanan, lebih penuh */
+    brush(g, cubic([X(30), Y(-330)], [X(96), Y(-270)], [X(116), Y(-170)], [X(104), Y(-90)]), 22 * s, 12 * s, alpha, INK, f);
+    /* tepi jubah diagonal melintasi dada */
+    brush(g, line([X(-28), Y(-318)], [X(62), Y(-180)]), 7 * s, 4 * s, alpha, INK2, f);
   });
   strokeAt(f0 + 2.1, function (f) {
     brush(g, quad([X(-100), Y(-90)], [X(-40), Y(-40)], [X(0), Y(-50)]), 22 * s, 12 * s, alpha, INK, f);
@@ -800,7 +855,9 @@ function seatedBuddha(g, cx, yBase, s, alpha, f0, lt) {
     brush(g, quad([X(-60), Y(-30)], [X(0), Y(-18)], [X(60), Y(-30)]), 14 * s, 8 * s, alpha * 0.85, INK2, f);
   });
   strokeAt(f0 + 2.8, function (f) {
-    brush(g, line([X(-44), Y(-130)], [X(44), Y(-130)]), 10 * s, 6 * s, alpha, INK, f);
+    /* tangan dhyana: telapak bertumpu di pangkuan seperti mangkuk */
+    brush(g, quad([X(-44), Y(-142)], [X(0), Y(-118)], [X(44), Y(-142)]), 10 * s, 6 * s, alpha, INK, f);
+    brush(g, line([X(-30), Y(-128)], [X(30), Y(-128)]), 5 * s, 3 * s, alpha, INK2, f);
   });
   strokeAt(f0 + 3.5, function (f) {
     for (let k = -1; k <= 1; k++) {
@@ -812,16 +869,21 @@ function seatedBuddha(g, cx, yBase, s, alpha, f0, lt) {
 function circTerrace(g, w, yTop, yBot, a) {
   drum(g, w, yTop, yBot, a);
 }
-/* Stupa lonceng berlubang: arca samar di dalam, lubang wajik kertas. */
+/* Stupa lonceng berlubang: arca samar di dalam, lubang wajik kertas.
+   Lubang wajik BESAR berpola teratur (rujuk foto Tuan 06): 4 baris,
+   makin ke puncak makin rapat ke tengah mengikuti lengkung lonceng. */
 function perforatedStupa(g, x, yBase, s, alpha, frac, buddhaA) {
   if (frac <= 0) return;
   if (buddhaA > 0) {
+    /* arca kecil di dalam: kepala + ushnisha + jubah + tangan dhyana */
     blot(g, x, yBase - 40 * s, 8 * s, buddhaA, INK2);
+    blot(g, x, yBase - 50 * s, 4 * s, buddhaA, INK2);
     brush(g, quad([x - 4 * s, yBase - 34 * s], [x - 14 * s, yBase - 12 * s], [x - 12 * s, yBase - 2 * s]), 8 * s, 5 * s, buddhaA, INK2);
     brush(g, quad([x + 4 * s, yBase - 34 * s], [x + 14 * s, yBase - 12 * s], [x + 12 * s, yBase - 2 * s]), 8 * s, 5 * s, buddhaA, INK2);
+    brush(g, line([x - 9 * s, yBase - 14 * s], [x + 9 * s, yBase - 14 * s]), 4 * s, 2 * s, buddhaA, INK2);
   }
   bellStupa(g, x, yBase, s, alpha, frac);
-  const holes = [[-15, -38], [15, -38], [0, -22], [-15, -12], [15, -12]];
+  const holes = [[-10, -54], [10, -54], [-22, -38], [0, -38], [22, -38], [-30, -22], [-10, -22], [10, -22], [30, -22], [-22, -8], [0, -8], [22, -8]];
   const holeA = clamp((frac - 0.6) / 0.4, 0, 1);
   for (const [hx, hy] of holes) {
     if (holeA <= 0) break;
@@ -830,31 +892,35 @@ function perforatedStupa(g, x, yBase, s, alpha, frac, buddhaA) {
     g.fillStyle = PAPER;
     g.translate(x + hx * s, yBase + hy * s);
     g.rotate(Math.PI / 4);
-    const hs = 7 * s;
+    const hs = 9 * s;
     g.fillRect(-hs / 2, -hs / 2, hs, hs);
     g.restore();
   }
 }
 /* Stupa induk besar (puncak): lonceng lebar yang mengembang di bawah
-   dan meruncing ke puncak, di atas cincin alas bertingkat, dengan
-   finial chattra berundak tiga (rujuk ref-aerial2.jpg).
-   Alas di by, lonceng setinggi ~130*s, finial ~36*s. */
+   dan membulat ke puncak, di atas cincin alas bertingkat, dengan
+   finial MENARA MERUNCING TINGGI di atas alas persegi berundak
+   (rujuk foto Tuan 03/05: finial stupa induk adalah menara runcing,
+   bukan cakram bertumpuk).
+   Alas di by, lonceng setinggi ~136*s, finial ~72*s. */
 function mainStupa(g, cx, by, s, alpha, frac) {
   if (frac <= 0) return;
   /* cincin alas bertingkat */
   brush(g, line([cx - 118 * s, by + 10 * s], [cx + 118 * s, by + 10 * s]), 7 * s, 5 * s, 0.9, INK2, frac);
   brush(g, line([cx - 112 * s, by + 4 * s], [cx + 112 * s, by + 4 * s]), 8 * s, 5 * s, 0.9, INK, frac);
-  /* lonceng: mengembang di sepertiga bawah, meruncing ke puncak */
-  brush(g, cubic([cx - 105 * s, by], [cx - 112 * s, by - 55 * s], [cx - 70 * s, by - 110 * s], [cx, by - 130 * s]), 14 * s, 8 * s, 0.95, INK, frac);
-  brush(g, cubic([cx + 105 * s, by], [cx + 112 * s, by - 55 * s], [cx + 70 * s, by - 110 * s], [cx, by - 130 * s]), 14 * s, 8 * s, 0.95, INK, frac);
+  /* lonceng: mengembang di sepertiga bawah, membulat ke puncak */
+  brush(g, cubic([cx - 105 * s, by], [cx - 114 * s, by - 55 * s], [cx - 78 * s, by - 108 * s], [cx - 16 * s, by - 126 * s]), 14 * s, 8 * s, 0.95, INK, frac);
+  brush(g, cubic([cx + 105 * s, by], [cx + 114 * s, by - 55 * s], [cx + 78 * s, by - 108 * s], [cx + 16 * s, by - 126 * s]), 14 * s, 8 * s, 0.95, INK, frac);
+  brush(g, quad([cx - 16 * s, by - 126 * s], [cx, by - 136 * s], [cx + 16 * s, by - 126 * s]), 12 * s, 8 * s, 0.95, INK, frac);
   brush(g, line([cx - 105 * s, by], [cx + 105 * s, by]), 12 * s, 8 * s, 0.9, INK, frac);
-  /* finial chattra: tiga undakan cakram mengecil + tangkai; muncul
+  /* finial: alas persegi berundak + menara meruncing tinggi; muncul
      belakangan (setelah lonceng 60% jadi) supaya tidak melayang */
   const finF = clamp((frac - 0.6) / 0.4, 0, 1);
-  brush(g, line([cx, by - 130 * s], [cx, by - 166 * s]), 6 * s, 3 * s, 0.95, INK, finF);
-  brush(g, line([cx - 20 * s, by - 138 * s], [cx + 20 * s, by - 138 * s]), 10 * s, 6 * s, 0.95, INK, finF);
-  brush(g, line([cx - 14 * s, by - 150 * s], [cx + 14 * s, by - 150 * s]), 9 * s, 5 * s, 0.95, INK, finF);
-  brush(g, line([cx - 9 * s, by - 161 * s], [cx + 9 * s, by - 161 * s]), 8 * s, 4 * s, 0.95, INK, finF);
+  if (finF > 0) {
+    brush(g, line([cx - 18 * s, by - 134 * s], [cx + 18 * s, by - 134 * s]), 8 * s, 5 * s, 0.95, INK, finF);
+    brush(g, line([cx - 13 * s, by - 142 * s], [cx + 13 * s, by - 142 * s]), 7 * s, 4 * s, 0.95, INK, finF);
+    brush(g, line([cx, by - 142 * s], [cx, by - 208 * s]), 18 * s, 3 * s, 0.95, INK, finF);
+  }
 }
 
 /* --- Adegan 5: PEZIARAH 25-31: pradaksina menaiki teras --- */
