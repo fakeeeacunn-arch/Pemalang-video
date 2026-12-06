@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOROBUDUR — Babak 1: Pembangunan, dalam tinta</title>
+<title>BOROBUDUR — Babak 1–2: Pembangunan &amp; Kejayaan, dalam tinta</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: #141210; }
@@ -55,19 +55,19 @@
   <div class="start-screen" id="startScreen">
     <div class="start-title">BOROBUDUR</div>
     <div class="start-rule"></div>
-    <div class="start-sub">Kisah candi dalam tinta &mdash; Babak 1: Pembangunan</div>
+    <div class="start-sub">Kisah candi dalam tinta &mdash; Babak 1&ndash;2: Pembangunan &amp; Kejayaan</div>
     <button id="startBtn">MULAI</button>
     <div class="start-hint">R = ulangi</div>
   </div>
 </div>
 <script>
 "use strict";
-/* BOROBUDUR Babak 1: Pembangunan. Animasi sumi-e berjiwa Jawa, 16:9,
-   canvas 2D. Satu sapuan kuas menjadi garis waktu sejarah candi.
-   TOTAL 25 detik, 4 adegan. Tanpa suara. R = ulangi.
+/* BOROBUDUR Babak 1-2: Pembangunan & Kejayaan. Animasi sumi-e berjiwa
+   Jawa, 16:9, canvas 2D. Satu sapuan kuas menjadi garis waktu sejarah
+   candi. TOTAL 50 detik, 8 adegan. Tanpa suara. R = ulangi.
    Mesin data-driven: tambah babak = tambah entri SCENES. */
 const W = 1920, H = 1080;
-const TOTAL = 25;
+const TOTAL = 50;
 const INK = "#1a1a1a";
 const INK2 = "#3a3a3a";
 const INK3 = "#6a6a62";
@@ -608,6 +608,258 @@ function drawDasar(g, lt) {
   brush(g, line([420, 900], [420, 872]), 9, 6, 0.6);
   brush(g, line([500, 900], [500, 872]), 9, 6, 0.6);
   brush(g, line([420, 872], [500, 872]), 9, 6, 0.6);
+  eraLabel(g, "STUPA PERTAMA", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+}
+
+/* ---------- BABAK 2: KEJAYAAN (t 25-50) ---------- */
+/* Titik pada polyline pada fraksi f (0..1) dari panjang total. */
+function pathPoint(pts, f) {
+  let total = 0;
+  const lens = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    lens.push(l); total += l;
+  }
+  let d = clamp(f, 0, 1) * total;
+  for (let i = 0; i < lens.length; i++) {
+    if (d <= lens[i] || i === lens.length - 1) {
+      const tt = lens[i] ? d / lens[i] : 0;
+      return [lerp(pts[i][0], pts[i + 1][0], tt), lerp(pts[i][1], pts[i + 1][1], tt)];
+    }
+    d -= lens[i];
+  }
+  return pts[pts.length - 1];
+}
+/* Peziarah kecil: jubah, kepala, tangan terlipat, kaki melangkah. */
+function pilgrim(g, x, y, s, alpha, phase, lt) {
+  const bob = Math.sin(lt * 2.4 + phase) * 2 * s;
+  const step = Math.sin(lt * 2.4 + phase);
+  const hipY = y - 34 * s + bob;
+  const shY = y - 62 * s + bob;
+  brush(g, quad([x, shY], [x + 4 * s, hipY], [x + 2 * s, y]), 18 * s, 26 * s, alpha);
+  brush(g, line([x - 2 * s, y - 6 * s], [x - 10 * s + step * 6 * s, y + 2 * s]), 7 * s, 3 * s, alpha);
+  brush(g, line([x + 2 * s, y - 6 * s], [x + 10 * s - step * 6 * s, y + 2 * s]), 7 * s, 3 * s, alpha * 0.8, INK2);
+  blot(g, x + 2 * s, shY - 10 * s, 7 * s, alpha);
+  brush(g, line([x - 2 * s, shY + 8 * s], [x + 8 * s, shY + 14 * s]), 6 * s, 3 * s, alpha);
+}
+/* Gajah Jataka: badan, belalai, telinga, kaki. */
+function elephant(g, ex, ey, s, alpha, frac) {
+  if (frac <= 0) return;
+  brush(g, line([ex - 80 * s, ey - 55 * s], [ex + 70 * s, ey - 55 * s]), 78 * s, 58 * s, alpha, INK, frac);
+  brush(g, quad([ex + 70 * s, ey - 55 * s], [ex + 105 * s, ey - 70 * s], [ex + 100 * s, ey - 30 * s]), 40 * s, 26 * s, alpha, INK, frac);
+  blot(g, ex + 98 * s, ey - 62 * s, 18 * s * frac, alpha * frac);
+  brush(g, quad([ex + 104 * s, ey - 42 * s], [ex + 122 * s, ey - 2 * s], [ex + 112 * s, ey + 22 * s]), 16 * s, 9 * s, alpha, INK, frac);
+  brush(g, quad([ex + 55 * s, ey - 85 * s], [ex + 40 * s, ey - 100 * s], [ex + 25 * s, ey - 80 * s]), 26 * s, 12 * s, alpha, INK2, frac);
+  const legs = [-70, -25, 25, 70];
+  for (const lx of legs) {
+    brush(g, line([ex + lx * s, ey - 20 * s], [ex + lx * s, ey + 18 * s]), 12 * s, 8 * s, alpha, INK, frac);
+  }
+  brush(g, line([ex - 85 * s, ey - 50 * s], [ex - 100 * s, ey - 10 * s]), 6 * s, 3 * s, alpha, INK2, frac);
+}
+/* Rusa Jataka: badan, leher, tanduk bercabang, kaki. */
+function deer(g, dx, dy, s, alpha, frac) {
+  if (frac <= 0) return;
+  brush(g, line([dx - 60 * s, dy - 45 * s], [dx + 55 * s, dy - 45 * s]), 55 * s, 42 * s, alpha, INK, frac);
+  brush(g, quad([dx + 45 * s, dy - 50 * s], [dx + 75 * s, dy - 95 * s], [dx + 88 * s, dy - 105 * s]), 18 * s, 10 * s, alpha, INK, frac);
+  blot(g, dx + 92 * s, dy - 108 * s, 11 * s * frac, alpha * frac);
+  brush(g, line([dx + 100 * s, dy - 112 * s], [dx + 112 * s, dy - 100 * s]), 5 * s, 2 * s, alpha, INK, frac);
+  brush(g, quad([dx + 88 * s, dy - 118 * s], [dx + 78 * s, dy - 150 * s], [dx + 66 * s, dy - 162 * s]), 6 * s, 2 * s, alpha, INK, frac);
+  brush(g, quad([dx + 94 * s, dy - 118 * s], [dx + 98 * s, dy - 152 * s], [dx + 110 * s, dy - 164 * s]), 6 * s, 2 * s, alpha, INK, frac);
+  brush(g, line([dx + 80 * s, dy - 140 * s], [dx + 66 * s, dy - 148 * s]), 4 * s, 2 * s, alpha, INK, frac);
+  const legs = [-45, -15, 15, 45];
+  for (const lx of legs) {
+    brush(g, line([dx + lx * s, dy - 20 * s], [dx + lx * s, dy + 15 * s]), 8 * s, 4 * s, alpha, INK, frac);
+  }
+  brush(g, line([dx - 62 * s, dy - 48 * s], [dx - 74 * s, dy - 30 * s]), 5 * s, 2 * s, alpha, INK2, frac);
+}
+/* Pengiring berdiri: jubah panjang, kepala, halo, satu lengan terangkat.
+   mirror=true menghadap kiri (pengiring kanan). */
+function attendant(g, ax, ay, s, alpha, frac, mirror) {
+  if (frac <= 0) return;
+  const m = mirror ? -1 : 1;
+  brush(g, quad([ax, ay - 60 * s], [ax + m * 8 * s, ay - 110 * s], [ax + m * 6 * s, ay - 150 * s]), 30 * s, 20 * s, alpha, INK, frac);
+  brush(g, quad([ax, ay], [ax + m * 14 * s, ay - 30 * s], [ax + m * 10 * s, ay - 60 * s]), 34 * s, 24 * s, alpha, INK, frac);
+  blot(g, ax + m * 6 * s, ay - 168 * s, 13 * s * frac, alpha * frac);
+  brush(g, cubic([ax - 26 * s, ay - 140 * s], [ax - 32 * s, ay - 175 * s], [ax - 12 * s, ay - 195 * s], [ax + m * 6 * s, ay - 198 * s]), 6 * s, 4 * s, alpha * 0.8, INK2, frac);
+  brush(g, cubic([ax + m * 6 * s, ay - 198 * s], [ax + 26 * s, ay - 195 * s], [ax + 34 * s, ay - 175 * s], [ax + 26 * s, ay - 140 * s]), 6 * s, 4 * s, alpha * 0.8, INK2, frac);
+  brush(g, line([ax + m * 4 * s, ay - 130 * s], [ax + m * 44 * s, ay - 170 * s]), 9 * s, 4 * s, alpha, INK, frac);
+}
+/* Arca Buddha duduk (dhyana), alas di yBase, tinggi ~460*s.
+   Muncul goresan demi goresan mulai lt = f0. */
+function seatedBuddha(g, cx, yBase, s, alpha, f0, lt) {
+  function strokeAt(t0, drawFn) {
+    const f = clamp((lt - t0) / 0.6, 0, 1);
+    if (f > 0) drawFn(f);
+  }
+  const X = function (dx) { return cx + dx * s; };
+  const Y = function (dy) { return yBase + dy * s; };
+  strokeAt(f0, function (f) {
+    brush(g, cubic([X(-95), Y(-310)], [X(-110), Y(-400)], [X(-60), Y(-450)], [X(0), Y(-460)]), 8 * s, 5 * s, alpha * 0.7, INK2, f);
+    brush(g, cubic([X(0), Y(-460)], [X(60), Y(-450)], [X(110), Y(-400)], [X(95), Y(-310)]), 8 * s, 5 * s, alpha * 0.7, INK2, f);
+  });
+  strokeAt(f0 + 0.7, function (f) {
+    blot(g, cx, Y(-360), 34 * s * f, alpha * f, INK);
+    brush(g, quad([X(-8), Y(-388)], [X(0), Y(-406)], [X(8), Y(-388)]), 12 * s, 5 * s, alpha, INK, f);
+  });
+  strokeAt(f0 + 1.4, function (f) {
+    brush(g, cubic([X(-30), Y(-330)], [X(-90), Y(-270)], [X(-110), Y(-170)], [X(-100), Y(-90)]), 20 * s, 12 * s, alpha, INK, f);
+    brush(g, cubic([X(30), Y(-330)], [X(90), Y(-270)], [X(110), Y(-170)], [X(100), Y(-90)]), 20 * s, 12 * s, alpha, INK, f);
+  });
+  strokeAt(f0 + 2.1, function (f) {
+    brush(g, quad([X(-100), Y(-90)], [X(-40), Y(-40)], [X(0), Y(-50)]), 22 * s, 12 * s, alpha, INK, f);
+    brush(g, quad([X(100), Y(-90)], [X(40), Y(-40)], [X(0), Y(-50)]), 22 * s, 12 * s, alpha, INK, f);
+    brush(g, quad([X(-60), Y(-30)], [X(0), Y(-18)], [X(60), Y(-30)]), 14 * s, 8 * s, alpha * 0.85, INK2, f);
+  });
+  strokeAt(f0 + 2.8, function (f) {
+    brush(g, line([X(-44), Y(-130)], [X(44), Y(-130)]), 10 * s, 6 * s, alpha, INK, f);
+  });
+  strokeAt(f0 + 3.5, function (f) {
+    for (let k = -1; k <= 1; k++) {
+      brush(g, quad([X(k * 60 - 22), Y(0)], [X(k * 60), Y(-30)], [X(k * 60 + 22), Y(0)]), 8 * s, 4 * s, alpha * 0.8, INK2, f);
+    }
+  });
+}
+/* Teras melingkar tunggal (busur), dipakai Adegan 7. */
+function circTerrace(g, w, yTop, yBot, a) {
+  const cx = 960;
+  if (a <= 0) return;
+  brush(g, cubic([cx - w / 2, yBot], [cx - w / 2, yTop + 14], [cx - w / 4, yTop], [cx, yTop]), 12, 8, 0.9, INK, a);
+  brush(g, cubic([cx, yTop], [cx + w / 4, yTop], [cx + w / 2, yTop + 14], [cx + w / 2, yBot]), 12, 8, 0.9, INK, a);
+  brush(g, line([cx - w / 2, yBot], [cx + w / 2, yBot]), 10, 7, 0.85, INK, a);
+}
+/* Stupa lonceng berlubang: arca samar di dalam, lubang wajik kertas. */
+function perforatedStupa(g, x, yBase, s, alpha, frac, buddhaA) {
+  if (frac <= 0) return;
+  if (buddhaA > 0) {
+    blot(g, x, yBase - 40 * s, 8 * s, buddhaA, INK2);
+    brush(g, quad([x - 4 * s, yBase - 34 * s], [x - 14 * s, yBase - 12 * s], [x - 12 * s, yBase - 2 * s]), 8 * s, 5 * s, buddhaA, INK2);
+    brush(g, quad([x + 4 * s, yBase - 34 * s], [x + 14 * s, yBase - 12 * s], [x + 12 * s, yBase - 2 * s]), 8 * s, 5 * s, buddhaA, INK2);
+  }
+  bellStupa(g, x, yBase, s, alpha, frac);
+  const holes = [[-14, -34], [14, -34], [0, -18], [-14, -8], [14, -8]];
+  const holeA = clamp((frac - 0.6) / 0.4, 0, 1);
+  for (const [hx, hy] of holes) {
+    if (holeA <= 0) break;
+    g.save();
+    g.globalAlpha = holeA * alphaMul;
+    g.fillStyle = PAPER;
+    g.translate(x + hx * s, yBase + hy * s);
+    g.rotate(Math.PI / 4);
+    const hs = 7 * s;
+    g.fillRect(-hs / 2, -hs / 2, hs, hs);
+    g.restore();
+  }
+}
+/* Stupa induk besar (puncak), alas di by, tinggi ~152*s. */
+function mainStupa(g, cx, by, s, alpha, frac) {
+  if (frac <= 0) return;
+  brush(g, cubic([cx - 62 * s, by], [cx - 66 * s, by - 50 * s], [cx - 34 * s, by - 96 * s], [cx, by - 108 * s]), 14 * s, 8 * s, 0.95, INK, frac);
+  brush(g, cubic([cx, by - 108 * s], [cx + 34 * s, by - 96 * s], [cx + 66 * s, by - 50 * s], [cx + 62 * s, by]), 14 * s, 8 * s, 0.95, INK, frac);
+  brush(g, line([cx - 62 * s, by], [cx + 62 * s, by]), 12 * s, 8 * s, 0.9, INK, frac);
+  brush(g, line([cx, by - 108 * s], [cx, by - 150 * s]), 8 * s, 4 * s, 0.95, INK, frac);
+  brush(g, line([cx - 16 * s, by - 138 * s], [cx + 16 * s, by - 138 * s]), 6 * s, 3 * s, 0.9, INK, frac);
+  brush(g, line([cx - 10 * s, by - 152 * s], [cx + 10 * s, by - 152 * s]), 5 * s, 2 * s, 0.9, INK, frac);
+}
+
+/* --- Adegan 5: PEZIARAH 25-31: pradaksina menaiki teras --- */
+function drawPeziarah(g, lt) {
+  const p = lt / 6;
+  mist(g, 0, 300, W, 200, 0.35);
+  ground(g, 905, 1);
+  /* candi di latar, sedikit pudar */
+  const savedMul = alphaMul; alphaMul = savedMul * 0.9;
+  temple(g, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+  alphaMul = savedMul;
+  /* jalur peziarah: tangga zigzag naik dari kiri bawah ke stupa induk */
+  const steps = [
+    [220, 900], [330, 868], [330, 838], [440, 838], [440, 798],
+    [550, 798], [550, 758], [660, 758], [660, 718], [770, 718],
+    [770, 678], [860, 678], [860, 638], [920, 638], [920, 598], [955, 598]
+  ];
+  const segPts = [];
+  for (let i = 0; i < steps.length - 1; i++) {
+    const seg = line(steps[i], steps[i + 1], 4);
+    for (const pt of seg) segPts.push(pt);
+  }
+  brush(g, segPts, 6, 12, 0.75, INK, clamp(lt / 3.5, 0, 1));
+  /* peziarah: 5 sosok berjalan pelan ke atas; tiap sosok muncul saat
+     jalur tergambar sampai posisinya, tak pernah melayang */
+  const pathFrac = clamp(lt / 3.5, 0, 1);
+  const offs = [0.06, 0.26, 0.46, 0.66, 0.86];
+  for (let i = 0; i < offs.length; i++) {
+    const appear = clamp((pathFrac - offs[i]) / 0.05, 0, 1);
+    if (appear <= 0) continue;
+    const f = Math.min(offs[i] + lt * 0.015, pathFrac);
+    const pos = pathPoint(steps, f);
+    const s = 0.65 + (1 - f) * 0.3;
+    pilgrim(g, pos[0], pos[1], s, (0.95 - i * 0.08) * appear, i * 1.7, lt);
+  }
+  eraLabel(g, "PRADAKSINA", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+}
+
+/* --- Adegan 6: RELIEF 31-37: panel kisah muncul goresan demi goresan --- */
+function drawRelief(g, lt) {
+  const p = lt / 6;
+  mist(g, 0, 280, W, 200, 0.35);
+  ground(g, 905, 1);
+  const px0 = 280, px1 = 1640, py0 = 360, py1 = 840;
+  const ff = clamp(lt / 0.6, 0, 1);
+  brush(g, line([px0, py0], [px1, py0]), 14, 9, 0.9, INK, ff);
+  brush(g, line([px0, py1], [px1, py1]), 14, 9, 0.9, INK, ff);
+  brush(g, line([px0, py0], [px0, py1]), 14, 9, 0.9, INK, ff);
+  brush(g, line([px1, py0], [px1, py1]), 14, 9, 0.9, INK, ff);
+  dryBrush(g, line([px0 + 20, 400], [px1 - 20, 396]), 5, 0.25, INK2, 201);
+  /* garis kisah atas: mengalir dari kiri ke kanan */
+  brush(g, cubic([340, 430], [700, 400], [1100, 440], [1580, 415]), 7, 4, 0.6, INK2, clamp((lt - 0.5) / 1.5, 0, 1));
+  /* gajah Jataka kiri */
+  elephant(g, 500, 780, 0.85, 0.95, clamp((lt - 0.8) / 0.9, 0, 1));
+  /* pengiring kiri */
+  attendant(g, 760, 790, 0.85, 0.95, clamp((lt - 2.2) / 0.8, 0, 1), false);
+  /* Buddha di tengah */
+  seatedBuddha(g, 960, 790, 0.62, 0.95, 1.4, lt);
+  /* pengiring kanan */
+  attendant(g, 1160, 790, 0.85, 0.95, clamp((lt - 3.0) / 0.8, 0, 1), true);
+  /* rusa Jataka kanan */
+  deer(g, 1420, 780, 0.85, 0.95, clamp((lt - 3.8) / 0.9, 0, 1));
+  /* garis kisah bawah */
+  brush(g, cubic([340, 815], [800, 795], [1200, 820], [1580, 800]), 7, 4, 0.6, INK2, clamp((lt - 4.8) / 1.2, 0, 1));
+  eraLabel(g, "RELIEF", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+}
+
+/* --- Adegan 7: STUPA BERLUBANG 37-44: 72 stupa di teras melingkar --- */
+function drawStupa(g, lt) {
+  const p = lt / 7;
+  mist(g, -200 + Math.sin(lt * 0.3) * 40, 630, W + 400, 120, 0.3);
+  mist(g, 0, 790, W, 110, 0.25);
+  ground(g, 905, 1);
+  brush(g, cubic([700, 905], [950, 830], [1250, 830], [1500, 905]), 18, 10, 0.5);
+  /* 3 teras melingkar, besar dan rendah, alasnya menjejak bukit */
+  circTerrace(g, 760, 784, 830, clamp(lt / 0.5, 0, 1));
+  circTerrace(g, 640, 734, 780, clamp((lt - 0.5) / 0.5, 0, 1));
+  circTerrace(g, 520, 684, 730, clamp((lt - 1.0) / 0.5, 0, 1));
+  /* stupa berlubang di tiap teras */
+  perforatedStupa(g, 640, 830, 1.3, 0.95, clamp((lt - 0.6) / 0.6, 0, 1), 0.5);
+  perforatedStupa(g, 960, 830, 1.3, 0.95, clamp((lt - 1.0) / 0.6, 0, 1), 0.55);
+  perforatedStupa(g, 1280, 830, 1.3, 0.95, clamp((lt - 1.4) / 0.6, 0, 1), 0.5);
+  perforatedStupa(g, 780, 780, 1.2, 0.95, clamp((lt - 1.8) / 0.6, 0, 1), 0.45);
+  perforatedStupa(g, 1140, 780, 1.2, 0.95, clamp((lt - 2.2) / 0.6, 0, 1), 0.45);
+  perforatedStupa(g, 960, 730, 1.1, 0.9, clamp((lt - 2.6) / 0.6, 0, 1), 0.35);
+  eraLabel(g, "72 STUPA", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
+}
+
+/* --- Adegan 8: PUNCAK 44-50: stupa induk, langit kosong, hening --- */
+function drawPuncak(g, lt) {
+  const p = lt / 6;
+  mist(g, 0, 800, W, 100, 0.2);
+  /* benang merah: satu garis horizon panjang, kiri ke kanan */
+  brush(g, cubic([120, 880], [700, 868], [1300, 884], [1800, 872]), 12, 6, 0.6, INK, clamp(lt / 1.5, 0, 1));
+  dryBrush(g, line([200, 906], [1700, 900]), 5, 0.25, INK2, 211);
+  /* stupa induk bangkit dari horizon */
+  mainStupa(g, 960, 880, 2.6, 1, clamp((lt - 0.8) / 2.2, 0, 1));
+  /* satu burung jauh melintas, sangat samar */
+  const bx = lerp(400, 1500, clamp((lt - 1.5) / 4.5, 0, 1));
+  const by = 330 + Math.sin(lt * 1.2) * 10;
+  brush(g, quad([bx - 16, by], [bx, by - 9], [bx + 16, by]), 5, 2, 0.4, INK2);
   eraLabel(g, "ARUPADHATU", clamp((lt - 0.3) / 0.5, 0, 1) * 0.9);
 }
 
@@ -618,7 +870,11 @@ const SCENES = [
   { a: 0, b: 6, draw: drawBatu, cam: { s0: 1.0, s1: 1.04, x0: 20, x1: -30, y0: 0, y1: 0 } },
   { a: 6, b: 12.5, draw: drawPemahat, cam: { s0: 1.02, s1: 1.06, x0: -20, x1: 10, y0: 0, y1: 0 } },
   { a: 12.5, b: 19, draw: drawCandi, cam: { s0: 1.08, s1: 1.0, x0: 0, x1: 0, y0: 10, y1: 0 } },
-  { a: 19, b: 25, draw: drawDasar, cam: { s0: 1.03, s1: 1.0, x0: 0, x1: 0, y0: 0, y1: 0 } }
+  { a: 19, b: 25, draw: drawDasar, cam: { s0: 1.03, s1: 1.0, x0: 0, x1: 0, y0: 0, y1: 0 } },
+  { a: 25, b: 31, draw: drawPeziarah, cam: { s0: 1.05, s1: 1.0, x0: 0, x1: 0, y0: 15, y1: -15 } },
+  { a: 31, b: 37, draw: drawRelief, cam: { s0: 1.0, s1: 1.07, x0: 0, x1: 0, y0: 0, y1: 0 } },
+  { a: 37, b: 44, draw: drawStupa, cam: { s0: 1.05, s1: 1.0, x0: 0, x1: 0, y0: 8, y1: 0 } },
+  { a: 44, b: 50, draw: drawPuncak, cam: { s0: 1.08, s1: 1.0, x0: 0, x1: 0, y0: 10, y1: 0 } }
 ];
 function sceneIndex(t) {
   for (let i = 0; i < SCENES.length; i++) if (t < SCENES[i].b) return i;
@@ -635,30 +891,43 @@ function applyCamera(i, lt) {
   ctx.scale(s, s);
   ctx.translate(-W / 2 + x, -H / 2 + y);
 }
-/* clip transisi: 1->2 blot, 3->4 wipe kuas kering */
+/* clip transisi: blot ganjil (1, 5), wipe kuas kering (3, 7; 7 terbalik),
+   bleed genap (2, 4, 6) ditangani di render(). */
 function transitionClip(i, p) {
-  if (i === 1) {
-    /* blot: lingkaran-lingkaran membesar dari titik pahat (1060, 640) */
-    const rnd = mulberry32(5);
+  if (i === 1 || i === 5) {
+    /* blot: lingkaran-lingkaran membesar dari titik fokus adegan lama */
+    const cx = i === 1 ? 1060 : 960;
+    const cy = i === 1 ? 640 : 600;
+    const rnd = mulberry32(i === 1 ? 5 : 15);
     ctx.beginPath();
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2;
       const d = 120 + rnd() * 260;
       const r = p * 620 * (0.55 + rnd() * 0.5);
-      ctx.moveTo(1060 + Math.cos(a) * d + r, 640 + Math.sin(a) * d);
-      ctx.arc(1060 + Math.cos(a) * d, 640 + Math.sin(a) * d, Math.max(1, r), 0, Math.PI * 2);
+      ctx.moveTo(cx + Math.cos(a) * d + r, cy + Math.sin(a) * d);
+      ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, Math.max(1, r), 0, Math.PI * 2);
     }
     ctx.clip();
-  } else if (i === 3) {
-    /* wipe kuas kering: garis vertikal bergelombang menyapu kiri-kanan */
+  } else if (i === 3 || i === 7) {
+    /* wipe kuas kering: garis vertikal bergelombang menyapu;
+       3 kiri-kanan, 7 kanan-kiri */
     const rnd = mulberry32(9);
-    const edge = p * W;
+    const rtl = i === 7;
+    const edge = rtl ? W - p * W : p * W;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    for (let y = 0; y <= H; y += 60) {
-      ctx.lineTo(edge + Math.sin(y * 0.01 + i) * 42 + (rnd() - 0.5) * 30, y);
+    if (rtl) {
+      ctx.moveTo(W, 0);
+      for (let y = 0; y <= H; y += 60) {
+        ctx.lineTo(edge + Math.sin(y * 0.01 + i) * 42 + (rnd() - 0.5) * 30, y);
+      }
+      ctx.lineTo(W, H);
+    } else {
+      ctx.moveTo(0, 0);
+      for (let y = 0; y <= H; y += 60) {
+        ctx.lineTo(edge + Math.sin(y * 0.01 + i) * 42 + (rnd() - 0.5) * 30, y);
+      }
+      ctx.lineTo(0, H);
     }
-    ctx.lineTo(0, H);
     ctx.closePath();
     ctx.clip();
   }
@@ -673,7 +942,7 @@ function render(t) {
   ctx.drawImage(paperCanvas, 0, 0);
   if (i > 0 && lt < 0.5) {
     const p = lt / 0.5;
-    if (i === 2) {
+    if (i === 2 || i === 4 || i === 6) {
       /* bleed: adegan lama memudar, adegan baru muncul */
       alphaMul = 1 - p;
       SCENES[i - 1].draw(ctx, SCENES[i - 1].b - SCENES[i - 1].a);
@@ -689,6 +958,7 @@ function render(t) {
       sc.draw(ctx, lt);
       ctx.restore();
       if (i === 1) splatter(ctx, 1060, 640, 10, 80 + p * 200, 55, 0.5 * p);
+      if (i === 5) splatter(ctx, 960, 600, 10, 80 + p * 200, 65, 0.5 * p);
     }
   } else {
     sc.draw(ctx, lt);
