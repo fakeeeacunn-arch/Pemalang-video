@@ -11,7 +11,7 @@
   const $=id=>document.getElementById(id);
   const ui={era:$('eraLabel'),build:$('buildLabel'),caption:$('caption'),eyebrow:$('eyebrow'),main:$('mainText'),sub:$('subText'),boss:$('bossUI'),bossTitle:$('bossTitle'),bossBar:$('bossBar'),terminal:$('terminal'),terminalText:$('terminalText'),terminalText2:$('terminalText2'),ach:$('achievement'),achName:$('achievementName'),achDesc:$('achievementDesc'),start:$('startScreen'),subtitle:$('subtitle'),narasiOff:$('narasiOff'),audioToggle:$('audioToggle'),audioToggleLabel:$('audioToggleLabel'),loopFade:$('loopFade')};
   let running=false,startAt=0,elapsed=0,last=0,shake=0,flash=0,mute=true,audioCtx=null,osc=null;
-  let impact=0,frameDt=1/60,lastShakeWin=-1,dbgZoom=1,dbgMainScale=1;
+  let impact=0,frameDt=1/60,lastShakeWin=-1,dbgZoom=1,dbgMainScale=1,dbgBlink=0,dbgMood='normal';
   const parts=[];let lastBurstScene=-1;
   // Posisi belangkas antar frame (untuk glide antar adegan) + adegan
   // terakhir yang caption-nya sudah dianimasikan masuk.
@@ -42,66 +42,105 @@
   // Sprite tunggal — digambar lebih detail + pseudo-3D (gradasi, highlight,
   // keel, ruas abdomen, kaki, mata majemuk). Koordinat/bentuk tidak berubah
   // pada seluruh era; satu fungsi, satu posisi.
+  // Sprite KARTUN — bentuk bulat lucu, outline tebal gelap, warna cerah
+  // datar (flat), mata besar ekspresif (berkedip, pupil bergerak, mood).
+  // Anatomi tetap belangkas: kubah prosoma, abdomen heksagonal, telson.
   function drawHorseshoe(x,y,s=1,glow=true,opts={}){
     const legPh=opts.leg||0,legAmp=opts.legAmp||0,telSway=opts.telson||0,glowScale=opts.glow||1;
+    const blink=opts.blink||0,look=opts.look||{x:0,y:0},mood=opts.mood||'normal';
+    const OUT='#0c2233'; // outline gelap gaya kartun
     ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+    ctx.lineJoin='round';ctx.lineCap='round';
     if(glow){ctx.shadowColor='#61f3e4';ctx.shadowBlur=24*glowScale;}
-    // --- Telson (ekor): bentuk meruncing dengan gradasi, bukan garis saja.
-    // Telson bergoyang halus (diputar di pangkalnya).
+    // --- Telson kartun: tebal, ujung membulat, outline gelap.
     ctx.save();ctx.translate(0,95);ctx.rotate(telSway);ctx.translate(0,-95);
-    const tg=ctx.createLinearGradient(0,95,0,275);
-    tg.addColorStop(0,'#8fd8c8');tg.addColorStop(0.6,'#5a938a');tg.addColorStop(1,'#2e5f58');
-    ctx.fillStyle=tg;ctx.strokeStyle='#b5fff0';ctx.lineWidth=5;
-    ctx.beginPath();ctx.moveTo(-11,95);ctx.quadraticCurveTo(-7,190,-2,272);ctx.quadraticCurveTo(0,278,2,272);ctx.quadraticCurveTo(7,190,11,95);ctx.closePath();ctx.fill();ctx.stroke();
-    // Ridge tengah telson.
-    ctx.strokeStyle='#c9fff2';ctx.lineWidth=3;ctx.globalAlpha=.7;
-    ctx.beginPath();ctx.moveTo(0,105);ctx.lineTo(0,255);ctx.stroke();ctx.globalAlpha=1;
+    ctx.strokeStyle=OUT;ctx.lineWidth=16;
+    ctx.beginPath();ctx.moveTo(-12,95);ctx.quadraticCurveTo(-9,190,-2,270);ctx.quadraticCurveTo(0,278,2,270);ctx.quadraticCurveTo(9,190,12,95);ctx.closePath();ctx.stroke();
+    ctx.fillStyle='#57d3bd';
+    ctx.beginPath();ctx.moveTo(-12,95);ctx.quadraticCurveTo(-9,190,-2,270);ctx.quadraticCurveTo(0,278,2,270);ctx.quadraticCurveTo(9,190,12,95);ctx.closePath();ctx.fill();
+    // Stripe terang di tengah telson.
+    ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(0,110);ctx.lineTo(0,250);ctx.stroke();
     ctx.restore();
     ctx.shadowBlur=0;
-    // --- Abdomen (opisthosoma) heksagonal: gradasi + ruas-ruas.
-    const ag=ctx.createLinearGradient(0,32,0,151);
-    ag.addColorStop(0,'#6ba79c');ag.addColorStop(0.55,'#4d8a80');ag.addColorStop(1,'#2e5f58');
-    ctx.fillStyle=ag;ctx.strokeStyle='#b5fff0';ctx.lineWidth=11;
+    // --- Abdomen heksagonal: flat, outline tebal.
+    ctx.fillStyle='#3fbfa9';ctx.strokeStyle=OUT;ctx.lineWidth=13;
     ctx.beginPath();ctx.moveTo(-112,32);ctx.lineTo(-90,116);ctx.lineTo(-48,151);ctx.lineTo(48,151);ctx.lineTo(90,116);ctx.lineTo(112,32);ctx.closePath();ctx.fill();ctx.stroke();
-    // Ruas abdomen: 3 garis vertikal + 1 garis horizontal.
-    ctx.strokeStyle='#26544d';ctx.lineWidth=4;ctx.globalAlpha=.75;
+    // Ruas abdomen: garis gelap sederhana.
+    ctx.strokeStyle='#1d7a6b';ctx.lineWidth=5;
     ctx.beginPath();ctx.moveTo(-56,48);ctx.lineTo(-56,138);ctx.moveTo(0,48);ctx.lineTo(0,146);ctx.moveTo(56,48);ctx.lineTo(56,138);ctx.stroke();
-    ctx.beginPath();ctx.moveTo(-96,88);ctx.lineTo(96,88);ctx.stroke();ctx.globalAlpha=1;
-    // --- Prosoma (karapas): kubah dengan gradasi radial (terang kiri atas).
-    const pg=ctx.createRadialGradient(-55,-65,10,-20,10,175);
-    pg.addColorStop(0,'#8fd8c8');pg.addColorStop(0.45,'#5a938a');pg.addColorStop(0.8,'#3d7772');pg.addColorStop(1,'#2a5a52');
-    ctx.fillStyle=pg;ctx.strokeStyle='#b5fff0';ctx.lineWidth=11;
+    ctx.beginPath();ctx.moveTo(-96,88);ctx.lineTo(96,88);ctx.stroke();
+    // --- Prosoma kartun: kubah bulat, flat cerah, outline tebal.
+    ctx.fillStyle='#4fd8c2';ctx.strokeStyle=OUT;ctx.lineWidth=13;
     ctx.beginPath();ctx.moveTo(-150,24);ctx.arc(0,24,150,Math.PI,0);ctx.closePath();ctx.fill();ctx.stroke();
-    // Garis tepi dalam (rim) + cincin pertumbuhan.
-    ctx.strokeStyle='#d2fff5';ctx.lineWidth=6;
-    ctx.beginPath();ctx.arc(0,24,126,Math.PI,0);ctx.stroke();
-    ctx.strokeStyle='#9beee0';ctx.lineWidth=4;ctx.globalAlpha=.45;
-    ctx.beginPath();ctx.arc(0,24,100,Math.PI*1.08,Math.PI*1.42);ctx.stroke();
-    ctx.beginPath();ctx.arc(0,24,72,Math.PI*1.12,Math.PI*1.38);ctx.stroke();ctx.globalAlpha=1;
-    // Keel (garis tengah punggung).
-    ctx.strokeStyle='#c9fff2';ctx.lineWidth=4;ctx.globalAlpha=.65;
-    ctx.beginPath();ctx.moveTo(0,-118);ctx.lineTo(0,18);ctx.stroke();ctx.globalAlpha=1;
-    // Highlight specular: busur terang di kiri atas kubah.
-    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=11;ctx.lineCap='round';
+    // Highlight sederhana: busur putih di kiri atas kubah.
+    ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=12;
     ctx.beginPath();ctx.arc(0,24,112,Math.PI*1.18,Math.PI*1.42);ctx.stroke();
-    // Mata majemuk: dua mata gelap + titik terang + mata tengah (median).
-    ctx.fillStyle='#08121d';
-    ctx.beginPath();ctx.arc(-92,-2,12,0,Math.PI*2);ctx.arc(92,-2,12,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#d2fff5';ctx.lineWidth=3;
-    ctx.beginPath();ctx.arc(-92,-2,12,0,Math.PI*2);ctx.arc(92,-2,12,0,Math.PI*2);ctx.stroke();
-    ctx.fillStyle='#eafffb';
-    ctx.beginPath();ctx.arc(-95,-6,3.5,0,Math.PI*2);ctx.arc(89,-6,3.5,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#08121d';ctx.beginPath();ctx.arc(0,-52,5,0,Math.PI*2);ctx.fill();
-    // Kaki-kaki di tepi bawah karapas — berayun bergantian saat merangkak /
-    // berenang (legAmp=0 berarti diam seperti dulu).
+    // Cincin pertumbuhan tipis.
+    ctx.strokeStyle='rgba(12,34,51,.25)';ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(0,24,126,Math.PI,0);ctx.stroke();
+    // --- Pipi merona.
+    ctx.fillStyle='rgba(255,157,176,.55)';
+    ctx.beginPath();ctx.arc(-118,32,11,0,Math.PI*2);ctx.arc(118,32,11,0,Math.PI*2);ctx.fill();
+    // --- Mata besar ekspresif.
+    const eyeY=-8,eyeDX=88;
+    if(mood==='happy'){
+      // Mata tertawa tertutup (busur ^).
+      ctx.strokeStyle=OUT;ctx.lineWidth=6;
+      for(const sx of [-1,1]){
+        ctx.beginPath();ctx.arc(sx*eyeDX,eyeY+4,16,Math.PI*1.15,Math.PI*1.85);ctx.stroke();
+      }
+    } else {
+      const er=mood==='scared'?24:21;
+      const lid=mood==='tired'?0.45:0; // mata lelah: setengah tertutup
+      for(const sx of [-1,1]){
+        const ex=sx*eyeDX;
+        ctx.save();
+        ctx.beginPath();ctx.arc(ex,eyeY,er,0,Math.PI*2);ctx.clip();
+        ctx.fillStyle='#fff';ctx.fillRect(ex-er,eyeY-er,er*2,er*2);
+        // Pupil mengikuti arah pandang + kilau.
+        const px2=ex+look.x,py2=eyeY+look.y;
+        ctx.fillStyle='#0c2233';
+        ctx.beginPath();ctx.arc(px2,py2,mood==='scared'?8:10,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#fff';
+        ctx.beginPath();ctx.arc(px2-3,py2-3,3.5,0,Math.PI*2);ctx.fill();
+        // Kelopak lelah menutup sebagian atas mata.
+        if(lid>0){ctx.fillStyle='#4fd8c2';ctx.fillRect(ex-er,eyeY-er,er*2,er*2*lid);}
+        ctx.restore();
+        // Outline mata.
+        ctx.strokeStyle=OUT;ctx.lineWidth=5;
+        ctx.beginPath();ctx.arc(ex,eyeY,er,0,Math.PI*2);ctx.stroke();
+        // Kedip: warna kubah menutup mata dari atas.
+        if(blink>0){
+          ctx.fillStyle='#4fd8c2';
+          ctx.fillRect(ex-er-2,eyeY-er,er*2+4,er*2*blink);
+        }
+      }
+    }
+    // Mata tengah kecil.
+    ctx.fillStyle='#0c2233';ctx.beginPath();ctx.arc(0,-52,5,0,Math.PI*2);ctx.fill();
+    // --- Mulut kecil ekspresif.
+    ctx.strokeStyle=OUT;ctx.lineWidth=5;
+    if(mood==='happy'){
+      // Senyum lebar terbuka + lidah.
+      ctx.fillStyle='#0c2233';
+      ctx.beginPath();ctx.arc(0,52,16,0,Math.PI);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#ff8fa8';
+      ctx.beginPath();ctx.arc(0,58,9,0,Math.PI);ctx.closePath();ctx.fill();
+    } else if(mood==='tired'){
+      ctx.beginPath();ctx.moveTo(-14,58);ctx.lineTo(14,58);ctx.stroke();
+    } else {
+      ctx.beginPath();ctx.arc(0,44,20,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
+    }
+    // --- Kaki kartun: 3 per sisi, tebal, outline gelap, berayun.
     const sw=Math.sin(legPh)*legAmp,sw2=Math.sin(legPh+Math.PI)*legAmp;
-    ctx.strokeStyle='#8fd8c8';ctx.lineWidth=5;ctx.lineCap='round';
-    ctx.beginPath();
-    ctx.moveTo(-138,30);ctx.lineTo(-152+sw,52);ctx.moveTo(-112,36);ctx.lineTo(-124+sw2,58);
-    ctx.moveTo(138,30);ctx.lineTo(152+sw2,52);ctx.moveTo(112,36);ctx.lineTo(124+sw,58);
-    ctx.stroke();
-    // Titik tengah bawah (detail lama, dipertahankan).
-    ctx.fillStyle='#b4fff0';ctx.fillRect(-5,65,10,10);
+    const legs=[[-138,30,-152+sw,52],[-112,36,-126+sw2,60],[-84,40,-96+sw,64],[138,30,152+sw2,52],[112,36,126+sw,60],[84,40,96+sw2,64]];
+    for(const l of legs){
+      ctx.strokeStyle=OUT;ctx.lineWidth=13;
+      ctx.beginPath();ctx.moveTo(l[0],l[1]);ctx.lineTo(l[2],l[3]);ctx.stroke();
+      ctx.strokeStyle='#3fbfa9';ctx.lineWidth=8;
+      ctx.beginPath();ctx.moveTo(l[0],l[1]);ctx.lineTo(l[2],l[3]);ctx.stroke();
+    }
     ctx.restore();
   }
   function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
@@ -148,19 +187,66 @@
       ctx.restore();
     }
   }
+  // Makhluk lain gaya KARTUN — bulat, lucu, outline tebal, mata besar.
   function drawCritters(era,t,fade){
     const list={ord:['TRILOBIT'],dev:['IKAN PURBA'],perm:['TRILOBIT'],trias:['AMMONIT'],jura:['DINOSAURUS'],kapur:['DINOSAURUS','AMMONIT']}[era]||[];
     if(!list.length||(fade!=null&&fade<=0))return;
     const label=list[0],x=790,y=900+Math.sin(t*4)*16;
+    const OUT='#0c2233';
     ctx.save();ctx.globalAlpha=.85*(fade==null?1:fade);
+    ctx.lineJoin='round';ctx.lineCap='round';
     if(label==='TRILOBIT'){
-      ctx.fillStyle='#e6ad72';ctx.strokeStyle='#fff0c8';ctx.lineWidth=7;ctx.beginPath();ctx.ellipse(x,y,90,45,0,0,Math.PI*2);ctx.fill();ctx.stroke();
-      for(let i=-4;i<=4;i++)rect(x+i*17-4,y-37,8,74,'#754e4b');
+      ctx.fillStyle='#f2a65a';ctx.strokeStyle=OUT;ctx.lineWidth=10;
+      ctx.beginPath();ctx.ellipse(x,y,90,48,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.strokeStyle='#8a4d2a';ctx.lineWidth=5;
+      for(let i=-2;i<=2;i++){ctx.beginPath();ctx.arc(x+i*30,y+10,26,Math.PI*1.15,Math.PI*1.85);ctx.stroke();}
+      for(const sx of [-1,1]){
+        ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x+sx*34,y-26,13,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle=OUT;ctx.lineWidth=4;ctx.beginPath();ctx.arc(x+sx*34,y-26,13,0,Math.PI*2);ctx.stroke();
+        ctx.fillStyle='#0c2233';ctx.beginPath();ctx.arc(x+sx*34+2,y-25,6,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x+sx*31,y-28,2.5,0,Math.PI*2);ctx.fill();
+      }
+      ctx.strokeStyle=OUT;ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(x,y+16,14,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
     } else if(label==='AMMONIT'){
-      ctx.strokeStyle='#f3d18a';ctx.lineWidth=20;ctx.beginPath();ctx.arc(x,y,65,0,Math.PI*1.8);ctx.stroke();ctx.strokeStyle='#855b58';ctx.lineWidth=8;ctx.beginPath();ctx.arc(x,y,42,0,Math.PI*1.8);ctx.stroke();
+      ctx.fillStyle='#f7cf6b';ctx.strokeStyle=OUT;ctx.lineWidth=10;
+      ctx.beginPath();ctx.arc(x,y,66,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.strokeStyle='#8a5a3b';ctx.lineWidth=6;
+      ctx.beginPath();ctx.arc(x,y,46,0,Math.PI*1.7);ctx.stroke();
+      ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*1.7);ctx.stroke();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x+52,y-18,12,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=OUT;ctx.lineWidth=4;ctx.beginPath();ctx.arc(x+52,y-18,12,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#0c2233';ctx.beginPath();ctx.arc(x+55,y-17,5.5,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=OUT;ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(x+48,y+14,12,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
     } else if(label==='DINOSAURUS'){
-      rect(x-75,y-25,140,48,'#8dba7d');rect(x+34,y-75,32,65,'#8dba7d');rect(x+47,y-94,60,25,'#8dba7d');rect(x-40,y+15,18,65,'#8dba7d');rect(x+25,y+15,18,65,'#8dba7d');rect(x-112,y-5,45,12,'#8dba7d');
-    } else {rect(x-70,y-20,130,40,'#79b4d1');}
+      ctx.fillStyle='#8fce7a';ctx.strokeStyle=OUT;ctx.lineWidth=10;
+      ctx.beginPath();ctx.ellipse(x,y,85,50,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.arc(x+62,y-52,42,0,Math.PI*2);ctx.fill();ctx.stroke();
+      // Ekor meruncing ke kiri.
+      ctx.beginPath();ctx.moveTo(x-75,y-10);ctx.quadraticCurveTo(x-130,y-30,x-140,y+6);ctx.quadraticCurveTo(x-110,y+14,x-78,y+12);ctx.closePath();ctx.fill();ctx.stroke();
+      // Kaki kecil + lengan mungil.
+      ctx.beginPath();ctx.ellipse(x-35,y+52,14,20,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.ellipse(x+30,y+52,14,20,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.ellipse(x+30,y+6,10,16,0.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+      // Mata besar + senyum.
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x+72,y-62,14,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=OUT;ctx.lineWidth=4;ctx.beginPath();ctx.arc(x+72,y-62,14,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#0c2233';ctx.beginPath();ctx.arc(x+76,y-61,6.5,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x+73,y-64,2.5,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=OUT;ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(x+66,y-32,12,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
+    } else {
+      // IKAN PURBA kartun: badan bulat + ekor + mata + senyum.
+      ctx.fillStyle='#6fc3e8';ctx.strokeStyle=OUT;ctx.lineWidth=10;
+      ctx.beginPath();ctx.ellipse(x,y,80,42,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x-70,0);ctx.lineTo(x-112,-26);ctx.lineTo(x-112,26);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x+42,y-10,13,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=OUT;ctx.lineWidth=4;ctx.beginPath();ctx.arc(x+42,y-10,13,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#0c2233';ctx.beginPath();ctx.arc(x+46,y-9,6,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=OUT;ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(x+44,y+12,10,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
+    }
     ctx.restore();
     ctx.save();ctx.globalAlpha=(fade==null?1:fade);pixelText(label,x,y+125,14,'#f8dba0','center');ctx.restore();
   }
@@ -295,13 +381,13 @@
     const b={x:540,y:1120,bobAmp:8,bobFreq:1,tiltAmp:0.04,tiltBase:0,tiltExtra:0,legAmp:0,legFreq:6,telsonAmp:0,glow:1,ground:1368,dust:0,wound:0,celebrate:0,dodge:0};
     switch(idx){
       case 0: // hook — berenang masuk dari bawah, naik perlahan ke tengah
-        b.y=1620-500*easeOut(Math.min(1,local/4));b.bobAmp=6;b.telsonAmp=0.05;b.legAmp=5;break;
+        b.y=1620-500*easeOut(Math.min(1,local/4));b.bobAmp=9;b.telsonAmp=0.07;b.legAmp=5;break;
       case 1: case 2: // loading & title — melayang tenang + denyut glow
-        b.bobAmp=6;b.glow=1+0.25*Math.sin(t*2);break;
+        b.bobAmp=7;b.glow=1+0.25*Math.sin(t*2);break;
       case 3: // ordovisium — merangkak di dasar laut, kiri ke kanan
         b.x=380+320*Math.min(1,local/9);b.y=1180;b.bobAmp=3;b.legAmp=10;b.legFreq=7;b.dust=1;break;
       case 4: // devon — berenang mantap
-        b.bobAmp=14;b.bobFreq=1.4;b.telsonAmp=0.09;b.legAmp=6;b.legFreq=8;break;
+        b.bobAmp=17;b.bobFreq=1.4;b.telsonAmp=0.12;b.legAmp=6;b.legFreq=8;break;
       case 5: // perm — menghindar saat boss menyerang (sinkron shake)
         b.bobAmp=5;b.tiltAmp=0.08;
         if(t>=33.5&&t<34.5)b.dodge=-130*Math.sin(Math.PI*(t-33.5));
@@ -310,7 +396,7 @@
       case 6: // trias — menggali ke pasir lalu muncul lagi
         {const d=Math.sin(Math.min(1,local/7)*Math.PI);b.y=1120+60*d;b.dust=d;b.legAmp=8;b.legFreq=7;}break;
       case 7: // jura — berenang cepat
-        b.bobAmp=20;b.bobFreq=2;b.telsonAmp=0.12;b.legAmp=8;b.legFreq=10;break;
+        b.bobAmp=24;b.bobFreq=2;b.telsonAmp=0.15;b.legAmp=8;b.legFreq=10;break;
       case 8: // kapur — menunduk saat asteroid jatuh, lalu pulih
         {const d=local<4?smooth(Math.min(1,local/1.5)):1-smooth(Math.min(1,(local-4)/2));
         b.y=1120+40*d;b.tiltBase=0.10*d;b.tiltAmp=0.03;}break;
@@ -324,7 +410,7 @@
         b.bobAmp=4;b.bobFreq=0.7;b.tiltAmp=0.06;b.tiltBase=0.10;b.wound=1;
         b.x=540-20*Math.min(1,local/3);break;
       case 21: // outro — berenang pergi, naik perlahan ke atas
-        b.y=1120-420*easeInOut(Math.min(1,local/10));b.bobAmp=8;b.telsonAmp=0.06;break;
+        b.y=1120-420*easeInOut(Math.min(1,local/10));b.bobAmp=10;b.telsonAmp=0.08;break;
     }
     return b;
   }
@@ -346,9 +432,10 @@
     for(let i=0;i<defs.length;i++){
       const d=defs[i],x=((t*28+i*420)%1240)-80,y=d[1]+Math.sin(t*1.3+i*2)*14,s=d[2];
       ctx.save();ctx.translate(x,y);ctx.scale(s,s);
-      if(d[0]==='TRI'){ctx.fillStyle='#e6ad72';ctx.beginPath();ctx.ellipse(0,0,90,45,0,0,Math.PI*2);ctx.fill();}
-      else if(d[0]==='AMM'){ctx.strokeStyle='#f3d18a';ctx.lineWidth=20;ctx.beginPath();ctx.arc(0,0,65,0,Math.PI*1.8);ctx.stroke();}
-      else{ctx.fillStyle='#79b4d1';ctx.beginPath();ctx.ellipse(0,0,80,35,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(-70,0);ctx.lineTo(-110,-25);ctx.lineTo(-110,25);ctx.closePath();ctx.fill();}
+      ctx.lineJoin='round';ctx.lineCap='round';
+      if(d[0]==='TRI'){ctx.fillStyle='#f2a65a';ctx.strokeStyle='#0c2233';ctx.lineWidth=10;ctx.beginPath();ctx.ellipse(0,0,90,48,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-30,-22,12,0,Math.PI*2);ctx.arc(30,-22,12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#0c2233';ctx.beginPath();ctx.arc(-28,-21,5.5,0,Math.PI*2);ctx.arc(32,-21,5.5,0,Math.PI*2);ctx.fill();}
+      else if(d[0]==='AMM'){ctx.fillStyle='#f7cf6b';ctx.strokeStyle='#0c2233';ctx.lineWidth=10;ctx.beginPath();ctx.arc(0,0,62,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#8a5a3b';ctx.lineWidth=7;ctx.beginPath();ctx.arc(0,0,40,0,Math.PI*1.7);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(48,-16,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='#0c2233';ctx.beginPath();ctx.arc(51,-15,5,0,Math.PI*2);ctx.fill();}
+      else{ctx.fillStyle='#6fc3e8';ctx.strokeStyle='#0c2233';ctx.lineWidth=10;ctx.beginPath();ctx.ellipse(0,0,80,38,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-70,0);ctx.lineTo(-108,-24);ctx.lineTo(-108,24);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(40,-8,12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#0c2233';ctx.beginPath();ctx.arc(43,-7,5.5,0,Math.PI*2);ctx.fill();}
       ctx.restore();
     }
     ctx.restore();
@@ -436,9 +523,27 @@
       rg.addColorStop(0,`rgba(255,92,120,${wg})`);rg.addColorStop(1,'rgba(255,92,120,0)');
       ctx.save();ctx.fillStyle=rg;ctx.fillRect(cx-320,cy-320,640,640);ctx.restore();
     }
-    const tilt=Math.sin(ph*beh.bobFreq)*beh.tiltAmp+(beh.tiltBase||0)+(beh.tiltExtra||0);
-    ctx.save();ctx.translate(cx,cy);ctx.rotate(tilt);
-    drawHorseshoe(0,0,1.45,true,{leg:t*beh.legFreq,legAmp:beh.legAmp,telson:Math.sin(t*2.2)*beh.telsonAmp,glow:beh.glow});
+    // --- Ekspresi & gerakan hidup (kartun): kedip, arah pandang, mood ---
+    const local=t-s.a;
+    const bc=t%3.6,blink=bc<0.16?Math.sin(bc/0.16*Math.PI):0; // kedip tiap ~3,6 dtk
+    let lookX=0,lookY=0,mood='normal';
+    if(era==='kapur'){lookX=4;lookY=-6;} // menoleh ke atas (asteroid)
+    else if(era==='ord'||era==='dev'||era==='perm'||era==='trias'||era==='jura'){lookX=6;lookY=-1;} // menoleh ke critter
+    else if(idx>=18&&idx<=20){lookX=-5;lookY=0;}
+    else if(local<1.2){lookX=0;lookY=-6;} // penasaran ke caption
+    if(idx===5||idx===8)mood='scared';
+    else if(idx>=10&&idx<=15)mood='happy';
+    else if(idx>=18&&idx<=20)mood='tired';
+    else if(local<1.2)mood='curious';
+    if(mood==='scared')cx+=Math.sin(t*22)*3; // gemetar kecil saat takut
+    dbgBlink=blink;dbgMood=mood;
+    let tilt=Math.sin(ph*beh.bobFreq)*beh.tiltAmp+(beh.tiltBase||0)+(beh.tiltExtra||0);
+    if(mood==='curious')tilt+=0.05; // miring kepala penasaran
+    tilt+=0.02*Math.sin(t*3.1); // goyangan halus
+    const sq=1+0.025*Math.sin(ph*beh.bobFreq*2); // squash & stretch lembut
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(tilt);ctx.scale(1/sq,sq);
+    // Kaki selalu bergerak halus (idle min 3), bukan hanya saat merangkak.
+    drawHorseshoe(0,0,1.45,true,{leg:t*beh.legFreq,legAmp:Math.max(beh.legAmp,3),telson:Math.sin(t*2.2)*beh.telsonAmp,glow:beh.glow,blink,look:{x:lookX,y:lookY},mood});
     ctx.restore();
     // Partikel perayaan (achievement): update + gambar di atas belangkas.
     drawParts(frameDt);
@@ -583,6 +688,8 @@
     get mainScale(){ return +dbgMainScale.toFixed(3); },
     get parts(){ return parts.length; },
     get impact(){ return +impact.toFixed(2); },
+    get blink(){ return +dbgBlink.toFixed(2); },
+    get mood(){ return dbgMood; },
     get narasi(){ return { aktif: narasiAktif, klip: Object.keys(narasiAudio).length, grup: narAktifId }; }
   };
   // Render poster frame before the user taps MULAI.
