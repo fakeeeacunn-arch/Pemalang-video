@@ -25,6 +25,12 @@
   .item span{color:#4c6156;font-size:12px}
   .lencana{display:inline-block;font-size:10.5px;font-weight:700;border-radius:4px;padding:1px 6px;color:#fff;vertical-align:1px}
   .b-tps3r{background:#b45309}.b-bs{background:#15803d}
+  .chip{display:inline-block;background:#e8f0e8;color:#14532d;font-weight:700;font-size:12px;border-radius:999px;padding:4px 10px;margin:0 5px 6px 0}
+  .aksi{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .aksi button{flex:1;min-height:40px;border:1px solid #14532d;background:#fff;color:#14532d;border-radius:8px;font-weight:700;font-size:12.5px;cursor:pointer;padding:6px}
+  .aksi button.merah{border-color:#b91c1c;color:#b91c1c}
+  .legenda{font-size:12px;line-height:1.9}
+  .titik-legenda{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
   .catatan{font-size:12px;background:#fff8e1;border:1px solid #f0d48a;border-radius:8px;padding:8px 10px;margin:10px;line-height:1.45}
   .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
   .pin i{transform:rotate(45deg);font-style:normal;color:#fff;font-weight:800;font-size:11px}
@@ -50,6 +56,7 @@
         <button data-status="semua" class="aktif">Semua status</button>
         <button data-status="selesai">Selesai</button>
         <button data-status="belum">Belum selesai</button>
+        <button id="hanya-hari-ini">Hari ini saja</button>
       </div>
       <div style="border:1px solid #b9c8b9;border-radius:10px;padding:9px;margin-top:9px;background:#fff">
         <div style="font-weight:800;color:#14532d;font-size:13.5px">Planning per hari</div>
@@ -57,6 +64,25 @@
         <div class="tombol" id="tombol-hari"></div>
         <button id="replan" style="width:100%;margin-top:8px;border:none;border-radius:8px;padding:9px;background:#b45309;color:#fff;font-weight:700;font-size:13px;cursor:pointer">Target tidak tercapai — buat planning baru</button>
         <div id="hasil-replan" style="font-size:12.5px;line-height:1.55;margin-top:7px"></div>
+        <div class="aksi">
+          <button id="reset-planning">Reset planning hari</button>
+          <button id="reset-status" class="merah">Reset status selesai</button>
+        </div>
+        <div class="aksi">
+          <button id="rute-hari">Rute hari ini (Google Maps)</button>
+          <button id="salin-laporan">Salin laporan hari ini</button>
+        </div>
+        <div class="aksi">
+          <button id="unduh-csv">Unduh kemajuan (CSV)</button>
+          <button id="cetak">Cetak daftar hari ini</button>
+        </div>
+      </div>
+      <div class="legenda" style="margin-top:9px">
+        <span class="titik-legenda" style="background:#b45309"></span>TPS3R&nbsp;
+        <span class="titik-legenda" style="background:#15803d"></span>Bank Sampah&nbsp;
+        <span class="titik-legenda" style="background:#6b7280"></span>Selesai&nbsp;
+        <span class="titik-legenda" style="background:#1d4ed8"></span>Kantor kelurahan&nbsp;
+        <span class="titik-legenda" style="background:#dc2626"></span>Lokasi saya
       </div>
       <button id="terdekat" style="width:100%;margin-top:9px;border:none;border-radius:9px;padding:10px;background:#14532d;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Rekomendasi titik terdekat belum selesai</button>
       <div id="rekomendasi"></div>
@@ -101,8 +127,16 @@ function isiPopup(t){
     '<br><small>Penanda di perkiraan area RW '+(t.rw||'—')+' (titik tengah RW, OpenStreetMap). Catat koordinat GPS persis saat survei.</small>'+
     '<br><a href="'+rute+'" target="_blank" rel="noopener">Rute ke area ini (Google Maps)</a>'+
     '<br><button onclick="berikutnyaDari('+t.no+')" style="margin-top:7px;margin-right:6px;border:1px solid #14532d;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;color:#14532d;background:#fff">Titik belum selesai terdekat dari sini</button>'+
+    '<br><textarea rows="2" placeholder="Catatan titik ini (tersimpan otomatis)" oninput="simpanCatatan('+t.no+',this.value)" style="width:100%;margin-top:7px;border:1px solid #b9c8b9;border-radius:8px;padding:6px;font:inherit;font-size:12.5px">'+(catatanTitik[t.no]||'')+'</textarea>'+
     '<button onclick="ubahStatus('+t.no+')" style="margin-top:7px;border:none;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;color:#fff;background:'+(sudah?'#b45309':'#15803d')+'">'+(sudah?'Tandai belum selesai':'Tandai selesai')+'</button>';
 }
+const KUNCI_CATATAN='peta-survei-surveyor08-catatan';
+let catatanTitik={};
+try{ catatanTitik=JSON.parse(localStorage.getItem(KUNCI_CATATAN)||'{}'); }catch(e){}
+window.simpanCatatan=function(no,isi){
+  if(isi.trim()) catatanTitik[no]=isi; else delete catatanTitik[no];
+  try{ localStorage.setItem(KUNCI_CATATAN,JSON.stringify(catatanTitik)); }catch(e){}
+};
 const penanda = {};
 TITIK.forEach(t=>{
   const m = L.marker([t.lat,t.lon],{icon:ikonTitik(t)}).addTo(peta);
@@ -180,9 +214,14 @@ function gambarPlanning(){
   const maks=hariMaks();
   const target=TITIK.filter(t=>rencana[t.no]===hariSekarang);
   const beres=target.filter(t=>statusSelesai[t.no]).length;
+  const sisaHari=target.filter(t=>!statusSelesai[t.no]);
+  const menit=sisaHari.reduce((a,t)=>a+(t.jenis==='TPS3R'?45:20),0);
+  const totalBeres=TITIK.filter(t=>statusSelesai[t.no]).length;
   document.getElementById('info-planning').innerHTML=
-    'Sekarang <b>Hari '+hariSekarang+'</b> dari rencana '+maks+' hari.<br>'+
-    'Target hari ini: <b>'+target.length+' titik</b>, selesai <b>'+beres+'</b>, sisa <b>'+(target.length-beres)+'</b>.';
+    '<span class="chip">Hari '+hariSekarang+' dari '+maks+'</span>'+
+    '<span class="chip">Total '+totalBeres+'/'+TITIK.length+' selesai</span><br>'+
+    'Target hari ini: <b>'+target.length+' titik</b>, selesai <b>'+beres+'</b>, sisa <b>'+sisaHari.length+'</b>'+
+    (sisaHari.length?' (perkiraan '+Math.floor(menit/60)+' jam '+(menit%60)+' menit lagi, belum termasuk perjalanan).':'. Target hari ini tercapai.');
   const wadah=document.getElementById('tombol-hari'); wadah.innerHTML='';
   for(let h=1;h<=maks;h++){
     const b=document.createElement('button'); b.textContent='Hari '+h;
@@ -212,6 +251,62 @@ document.getElementById('replan').onclick=function(){
   simpanRencana(); gambarPlanning(); gambarDaftar();
   document.getElementById('hasil-replan').innerHTML=
     '<b>Planning baru dibuat.</b> Sisa '+sisa.length+' titik dibagi ke '+hariTersisa+' hari berikutnya, sekitar '+perHari+' titik per hari:<br>'+ringkas.join('<br>');
+};
+let hanyaHariIni=false;
+document.getElementById('hanya-hari-ini').onclick=function(){
+  hanyaHariIni=!hanyaHariIni; this.classList.toggle('aktif',hanyaHariIni); gambarDaftar();
+};
+document.getElementById('reset-planning').onclick=function(){
+  if(!confirm('Kembalikan planning ke rencana awal 5 hari? Status selesai tidak berubah.')) return;
+  rencana={}; TITIK.forEach(t=>rencana[t.no]=t.hari); hariSekarang=1;
+  simpanRencana(); gambarPlanning(); gambarDaftar();
+  document.getElementById('hasil-replan').innerHTML='Planning dikembalikan ke rencana awal 5 hari.';
+};
+document.getElementById('reset-status').onclick=function(){
+  if(!confirm('Hapus semua tanda selesai? Planning hari tidak berubah.')) return;
+  statusSelesai={}; simpanStatus();
+  TITIK.forEach(t=>{ penanda[t.no].setIcon(ikonTitik(t)); penanda[t.no].setPopupContent(isiPopup(t)); });
+  gambarPlanning(); gambarDaftar();
+};
+function titikHariIni(){ return TITIK.filter(t=>rencana[t.no]===hariSekarang).sort((a,b)=>a.no-b.no); }
+document.getElementById('rute-hari').onclick=function(){
+  const sisa=titikHariIni().filter(t=>!statusSelesai[t.no]);
+  if(!sisa.length){ alert('Target hari ini sudah semua selesai.'); return; }
+  const bagian=sisa.slice(0,10);
+  const tujuan=bagian[bagian.length-1];
+  const singgah=bagian.slice(0,-1).map(t=>t.lat+','+t.lon).join('|');
+  let url='https://www.google.com/maps/dir/?api=1&destination='+tujuan.lat+','+tujuan.lon+'&travelmode=driving';
+  if(singgah) url+='&waypoints='+encodeURIComponent(singgah);
+  window.open(url,'_blank');
+  if(sisa.length>10) alert('Rute dibuka untuk 10 titik pertama dari '+sisa.length+' titik tersisa hari ini. Setelah sebagian selesai, ketuk lagi untuk rute berikutnya.');
+};
+document.getElementById('salin-laporan').onclick=async function(){
+  const hari=titikHariIni(), beres=hari.filter(t=>statusSelesai[t.no]);
+  const totalBeres=TITIK.filter(t=>statusSelesai[t.no]).length;
+  const teks='Laporan survei Surveyor 08 — Hari '+hariSekarang+'\n'+
+    'Target hari ini: '+hari.length+' titik, selesai '+beres.length+', sisa '+(hari.length-beres.length)+'.\n'+
+    'Total keseluruhan: '+totalBeres+' dari '+TITIK.length+' titik selesai.\n'+
+    'Selesai hari ini: '+(beres.map(t=>t.no+'. '+t.nama).join('; ')||'-')+'\n'+
+    'Belum selesai: '+(hari.filter(t=>!statusSelesai[t.no]).map(t=>t.no+'. '+t.nama).join('; ')||'-');
+  try{ await navigator.clipboard.writeText(teks); this.textContent='Laporan tersalin';
+       setTimeout(()=>this.textContent='Salin laporan hari ini',2000); }
+  catch(e){ prompt('Salin laporan ini:',teks); }
+};
+document.getElementById('unduh-csv').onclick=function(){
+  const baris=[['No','Jenis','Nama Fasilitas','Kelurahan','RW','Alamat','Rencana Hari','Status','Catatan']];
+  TITIK.forEach(t=>baris.push([t.no,t.jenis,t.nama,t.kel,t.rw||'',t.alamat,rencana[t.no],
+    statusSelesai[t.no]?'Selesai':'Belum selesai',(catatanTitik[t.no]||'').replace(/\n/g,' ')]));
+  const csv=baris.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));
+  a.download='kemajuan-survei-surveyor08.csv'; a.click(); URL.revokeObjectURL(a.href);
+};
+document.getElementById('cetak').onclick=function(){
+  const hari=titikHariIni();
+  const w=window.open('','_blank');
+  w.document.write('<title>Daftar Hari '+hariSekarang+'</title><h2>Target Survei Hari '+hariSekarang+' ('+hari.length+' titik)</h2><ol>'+
+    hari.map(t=>'<li>'+(statusSelesai[t.no]?'[x] ':'[ ] ')+t.no+'. '+t.nama+' — '+t.alamat+', '+t.kel+'</li>').join('')+'</ol>');
+  w.document.close(); w.print();
 };
 window.ubahStatus = function(no){
   if(statusSelesai[no]) delete statusSelesai[no]; else statusSelesai[no]=true;
@@ -246,6 +341,7 @@ function gambarDaftar(){
   document.getElementById('batang').style.width = (jmlSelesai/TITIK.length*100)+'%';
   TITIK.filter(t=>(saring==='semua'||t.jenis===saring) &&
     (saringStatus==='semua'||(saringStatus==='selesai')===!!statusSelesai[t.no]) &&
+    (!hanyaHariIni||rencana[t.no]===hariSekarang) &&
     (t.nama.toLowerCase().includes(kata)||('rw '+(t.rw||'')).includes(kata)||t.kel.toLowerCase().includes(kata)))
    .forEach(t=>{ const g=t.kel+' — RW '+(t.rw||'belum jelas'); (grup[g]=grup[g]||[]).push(t); });
   const kunci = Object.keys(grup).sort();
