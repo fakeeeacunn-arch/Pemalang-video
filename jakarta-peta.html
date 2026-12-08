@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JAKARTA — Animasi Peta &amp; Judul Tempat</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #e8e8e4;
+    font-family: "Helvetica Neue", Arial, sans-serif; }
+  #stage { position: relative; width: 100vw; height: 100vh; }
+  #map { position: absolute; inset: 0; background: #e8e8e4; z-index: 1; }
+  .leaflet-container { font-family: inherit; }
+
+  /* ---- label atas ---- */
+  .toplabel { position: absolute; top: 22px; left: 26px; z-index: 500;
+    font-size: 15px; font-weight: 800; letter-spacing: 4px; color: #111;
+    background: #fff; padding: 8px 14px; border: 2px solid #111;
+    box-shadow: 5px 5px 0 #FFD21F; }
+  .timer { position: absolute; top: 22px; right: 26px; z-index: 500;
+    font-size: 15px; font-weight: 800; letter-spacing: 2px; color: #fff;
+    background: #111; padding: 8px 14px; font-variant-numeric: tabular-nums; }
+  .credit { position: absolute; bottom: 72px; right: 24px; z-index: 500;
+    font-size: 12px; color: #555; background: rgba(255,255,255,.85);
+    padding: 5px 9px; }
+
+  /* ---- kartu judul tempat ---- */
+  #titlecard { position: absolute; left: 26px; bottom: 96px; z-index: 600;
+    max-width: 62vw; background: #fff; border: 3px solid #111;
+    box-shadow: 8px 8px 0 #FFD21F; padding: 22px 28px 20px;
+    opacity: 0; transform: translateY(26px); pointer-events: none;
+    transition: opacity .45s ease-out, transform .45s ease-out; }
+  #titlecard.show { opacity: 1; transform: translateY(0); }
+  #titlecard .kicker { font-size: 14px; font-weight: 800; letter-spacing: 3px;
+    color: #E63312; margin-bottom: 6px; }
+  #titlecard h1 { font-size: clamp(30px, 4.6vw, 64px); line-height: .98;
+    font-weight: 900; letter-spacing: -1px; color: #111; text-transform: uppercase; }
+  #titlecard h1 .hl { background: #FFD21F; padding: 0 8px; }
+  #titlecard p { margin-top: 10px; font-size: clamp(15px, 1.4vw, 20px);
+    color: #444; font-weight: 600; }
+  #titlecard .vtime { display: inline-block; margin-top: 12px; font-size: 13px;
+    font-weight: 800; letter-spacing: 2px; color: #111; background: #FFD21F;
+    padding: 4px 10px; }
+
+  /* ---- pin peta ---- */
+  .pin { width: 34px; height: 34px; margin-left: -17px; margin-top: -34px;
+    position: relative; }
+  .pin .dot { position: absolute; left: 50%; top: 0; width: 26px; height: 26px;
+    margin-left: -13px; background: #E63312; border: 3px solid #fff;
+    border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+  .pin .pulse { position: absolute; left: 50%; top: 13px; width: 26px; height: 26px;
+    margin-left: -13px; border: 3px solid #E63312; border-radius: 50%;
+    animation: pulse 1.8s ease-out infinite; }
+  @keyframes pulse { 0% { transform: scale(.4); opacity: .9; }
+    100% { transform: scale(2.4); opacity: 0; } }
+  .pin.drop { animation: drop .5s cubic-bezier(.2,.9,.3,1.4); }
+  @keyframes drop { from { transform: translateY(-46px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; } }
+
+  /* ---- kontrol bawah ---- */
+  #controls { position: absolute; left: 0; right: 0; bottom: 0; z-index: 700;
+    display: flex; align-items: center; gap: 14px; padding: 14px 26px;
+    background: linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,0)); }
+  #controls button { font: inherit; font-weight: 800; letter-spacing: 1px;
+    border: 2px solid #111; background: #fff; color: #111; cursor: pointer;
+    padding: 10px 18px; font-size: 15px; }
+  #controls button:hover { background: #FFD21F; }
+  #controls button.primary { background: #FFD21F; }
+  #controls button.primary:hover { background: #fff; }
+  #progress { flex: 1; height: 10px; background: rgba(255,255,255,.45);
+    border: 2px solid #111; cursor: pointer; position: relative; }
+  #progressfill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+    background: #E63312; }
+  #dots { display: flex; gap: 7px; align-items: center; }
+  #dots button { width: 13px; height: 13px; padding: 0; border-radius: 50%;
+    border: 2px solid #111; background: #fff; }
+  #dots button.on { background: #E63312; }
+
+  /* ---- layar mulai ---- */
+  #startscreen { position: absolute; inset: 0; z-index: 900; display: flex;
+    flex-direction: column; align-items: flex-start; justify-content: flex-end;
+    padding: 8vh 6vw; background: rgba(17,17,17,.45); color: #fff; }
+  #startscreen[hidden] { display: none; }
+  #startscreen .kick { font-size: 16px; font-weight: 800; letter-spacing: 4px;
+    color: #FFD21F; margin-bottom: 12px; }
+  #startscreen h1 { font-size: clamp(48px, 9vw, 128px); line-height: .92;
+    font-weight: 900; letter-spacing: -2px; text-transform: uppercase; }
+  #startscreen h1 .hl { background: #FFD21F; color: #111; padding: 0 14px; }
+  #startscreen p { margin-top: 16px; font-size: clamp(16px, 1.6vw, 22px);
+    max-width: 640px; line-height: 1.45; color: #f2f2f2; }
+  #startscreen .row { margin-top: 26px; display: flex; gap: 14px; align-items: center; }
+  #startscreen button { font: inherit; font-weight: 900; letter-spacing: 2px;
+    font-size: 18px; border: 3px solid #111; background: #FFD21F; color: #111;
+    padding: 14px 30px; cursor: pointer; box-shadow: 6px 6px 0 #111; }
+  #startscreen button:hover { background: #fff; }
+  #startscreen .meta { font-size: 14px; color: #ddd; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #titlecard { transition: none; }
+    .pin .pulse { animation: none; }
+  }
+  /* mode uji (?notrans=1): matikan transisi supaya tangkapan layar deterministik */
+  body.notrans #titlecard { transition: none !important; }
+  body.notrans .pin .pulse { animation: none !important; }
+  body.notrans .pin.drop { animation: none !important; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="map"></div>
+  <div class="toplabel">JAKARTA</div>
+  <div class="timer" id="timer">T+00:00</div>
+  <div id="titlecard">
+    <div class="kicker" id="kicker">TEMPAT 1 / 10</div>
+    <h1 id="placename"></h1>
+    <p id="placesub"></p>
+    <span class="vtime" id="vtime"></span>
+  </div>
+  <div class="credit">Tempat-tempat dari video Go Went Go &middot; peta Esri &amp; OpenStreetMap</div>
+  <div id="controls">
+    <button id="btnPlay" class="primary">MULAI</button>
+    <button id="btnRestart" title="Ulang (R)">ULANG</button>
+    <div id="progress"><div id="progressfill"></div></div>
+    <div id="dots"></div>
+  </div>
+  <div id="startscreen">
+    <div class="kick">ANIMASI PETA &amp; JUDUL TEMPAT</div>
+    <h1>Jakarta<br><span class="hl">Kota yang</span><br>Tenggelam?</h1>
+    <p>Sepuluh tempat dari video Go Went Go — dari hotel di Thamrin sampai
+       masjid yang tenggelam di Muara Baru. Peta terbang, judul muncul.</p>
+    <div class="row">
+      <button id="btnStart">▶ &nbsp;MULAI</button>
+      <span class="meta">~80 detik &middot; 10 tempat &middot; P = jeda, R = ulang</span>
+    </div>
+  </div>
+</div>
+<script src="leaflet.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   JAKARTA — Animasi Peta & Judul Tempat (gaya Go Went Go)
+   Data tempat terverifikasi (lihat DESIGN.md):
+   - Monas, Kota Tua, Grand Indonesia, Thamrin, Ashta, Maia: geocoder
+   - Cafe Batavia -6.1344159,106.8127740 (Nominatim, Taman Fatahillah)
+   - Thamrin City -6.1947792,106.8165123 (Nominatim)
+   - Muara Baru -6.1104238,106.7998191 (Rusunawa Muara Baru, Nominatim)
+   - Masjid Tenggelam -6.111037,106.806471 (ianjknight.com)
+   ============================================================ */
+const PLACES = [
+  { name: "Maia Hotel Jakarta", sub: "Tempat menginap di kawasan Thamrin", vt: "02:12", lat: -6.19365, lon: 106.81718, zoom: 15 },
+  { name: "Jl. M.H. Thamrin", sub: "Jalan utama Jakarta", vt: "05:19", lat: -6.19913, lon: 106.8228, zoom: 15 },
+  { name: "Grand Indonesia", sub: "Mal di jantung kota", vt: "09:10", lat: -6.19505, lon: 106.82125, zoom: 15 },
+  { name: "Thamrin City", sub: "Pusat belanja di Tanah Abang", vt: "11:52", lat: -6.1947792, lon: 106.8165123, zoom: 15 },
+  { name: "Muara Baru", sub: "Pesisir utara Jakarta", vt: "13:14", lat: -6.1104238, lon: 106.7998191, zoom: 14 },
+  { name: "Masjid Tenggelam", sub: "Masjid Waladuna — saksi Jakarta tenggelam", vt: "16:23", lat: -6.111037, lon: 106.806471, zoom: 15 },
+  { name: "Kota Tua", sub: "Jakarta tempo dulu", vt: "20:25", lat: -6.13513, lon: 106.81344, zoom: 15 },
+  { name: "Cafe Batavia", sub: "Ikon Kota Tua", vt: "22:41", lat: -6.1344159, lon: 106.8127740, zoom: 15 },
+  { name: "Monas", sub: "Monumen Nasional", vt: "28:42", lat: -6.17544, lon: 106.82722, zoom: 15 },
+  { name: "Ashta District 8", sub: "Nongkrong di SCBD", vt: "31:40", lat: -6.22359, lon: 106.80681, zoom: 15 }
+];
+const INTRO_LEN = 6, PLACE_LEN = 7, OUTRO_LEN = 6;
+const TOTAL = INTRO_LEN + PLACES.length * PLACE_LEN + OUTRO_LEN; // 82 detik
+
+const params = new URLSearchParams(location.search);
+const LOCAL = params.has("local");
+const AUTO = params.has("auto");
+const NOTRANS = params.has("notrans");
+if (NOTRANS) document.body.classList.add("notrans");
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---- peta ---- */
+const map = L.map("map", {
+  zoomControl: false, attributionControl: true,
+  scrollWheelZoom: false, dragging: false, doubleClickZoom: false,
+  boxZoom: false, keyboard: false, touchZoom: false
+}).setView([-6.175, 106.82], 11);
+const tileUrl = LOCAL
+  ? "tiles/{z}/{x}/{y}.png"
+  : "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
+L.tileLayer(tileUrl, {
+  maxZoom: 19,
+  attribution: "Esri, HERE, Garmin, &copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"
+}).addTo(map);
+
+/* garis rute antar tempat */
+const route = L.polyline([], { color: "#E63312", weight: 4, dashArray: "10 8", opacity: 0.9 }).addTo(map);
+const pinLayer = L.layerGroup().addTo(map);
+const placed = []; // pin yang sudah dijatuhkan
+
+function dropPin(p, i) {
+  const icon = L.divIcon({
+    className: "", iconSize: [34, 34], iconAnchor: [17, 34],
+    html: '<div class="pin drop"><div class="pulse"></div><div class="dot"></div></div>'
+  });
+  const m = L.marker([p.lat, p.lon], { icon: icon, interactive: false }).addTo(pinLayer);
+  placed.push(m);
+  route.setLatLngs(PLACES.slice(0, i + 1).map(q => [q.lat, q.lon]));
+}
+
+/* ---- kartu judul ---- */
+const card = document.getElementById("titlecard");
+const elName = document.getElementById("placename");
+const elSub = document.getElementById("placesub");
+const elKick = document.getElementById("kicker");
+const elVt = document.getElementById("vtime");
+
+function hl(name) {
+  // sorot kuning pada kata terakhir (seperti judul thumbnail video)
+  const words = name.split(" ");
+  const last = words.pop();
+  return (words.length ? words.join(" ") + " " : "") + '<span class="hl">' + last + "</span>";
+}
+function showCard(i) {
+  const p = PLACES[i];
+  elKick.textContent = "TEMPAT " + (i + 1) + " / " + PLACES.length;
+  elName.innerHTML = hl(p.name);
+  elSub.textContent = p.sub;
+  elVt.textContent = "▶ VIDEO " + p.vt;
+  card.classList.add("show");
+}
+function showIntroCard() {
+  elKick.textContent = "GO WENT GO — JAKARTA";
+  elName.innerHTML = 'Jakarta <span class="hl">Tenggelam?</span>';
+  elSub.textContent = "Kota tercepat tenggelam di dunia — dan kota terpadat di dunia.";
+  elVt.textContent = "▶ INTRO 00:00";
+  card.classList.add("show");
+}
+function showOutroCard() {
+  elKick.textContent = "PENUTUP";
+  elName.innerHTML = 'Jakarta <span class="hl">10 Tempat</span>';
+  elSub.textContent = "Dari video Go Went Go — Thamrin, Muara Baru, Kota Tua, Monas.";
+  elVt.textContent = "▶ SELESAI";
+  card.classList.add("show");
+}
+function hideCard() { card.classList.remove("show"); }
+
+/* ---- mesin waktu ---- */
+let playing = false, t = 0, lastNow = null, curScene = -2;
+const timerEl = document.getElementById("timer");
+const fillEl = document.getElementById("progressfill");
+const dotsEl = document.getElementById("dots");
+
+/* titik lompat: intro + 10 tempat + outro */
+const SCENES = [{ label: "Intro", at: 0 }]
+  .concat(PLACES.map((p, i) => ({ label: p.name, at: INTRO_LEN + i * PLACE_LEN })))
+  .concat([{ label: "Penutup", at: INTRO_LEN + PLACES.length * PLACE_LEN }]);
+SCENES.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.title = s.label;
+  b.addEventListener("click", () => { jumpTo(s.at); });
+  dotsEl.appendChild(b);
+});
+
+function sceneIndexAt(tt) {
+  if (tt < INTRO_LEN) return -1;                       // intro
+  const k = Math.floor((tt - INTRO_LEN) / PLACE_LEN);
+  if (k < PLACES.length) return k;                     // tempat k
+  return PLACES.length;                                // outro
+}
+function applyScene(idx, force) {
+  if (idx === curScene && !force) return;
+  curScene = idx;
+  [...dotsEl.children].forEach((d, i) => d.classList.toggle("on", i === (idx + 1)));
+  hideCard();
+  if (reduced) { // tanpa animasi kamera: langsung tampil
+    if (idx === -1) { map.setView([-6.175, 106.82], 11); showIntroCard(); }
+    else if (idx === PLACES.length) { map.setView([-6.175, 106.82], 12); showOutroCard(); }
+    else { const p = PLACES[idx]; map.setView([p.lat, p.lon], p.zoom); showCard(idx); }
+    return;
+  }
+  if (idx === -1) {
+    map.flyTo([-6.175, 106.82], 11, { duration: 1.6 });
+    setTimeout(showIntroCard, 900);
+  } else if (idx === PLACES.length) {
+    map.flyTo([-6.175, 106.82], 12, { duration: 2.0 });
+    setTimeout(showOutroCard, 1000);
+  } else {
+    const p = PLACES[idx];
+    map.flyTo([p.lat, p.lon], p.zoom, { duration: 1.8 });
+    if (!placed[idx]) dropPin(p, idx);
+    setTimeout(() => showCard(idx), 1000);
+  }
+}
+function fmt(tt) {
+  const m = Math.floor(tt / 60), s = Math.floor(tt % 60);
+  return "T+" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+}
+function render() {
+  timerEl.textContent = fmt(t);
+  fillEl.style.width = (100 * t / TOTAL) + "%";
+  applyScene(sceneIndexAt(t));
+}
+function tick(now) {
+  if (!playing) return;
+  if (lastNow === null) lastNow = now;
+  t += (now - lastNow) / 1000;
+  lastNow = now;
+  if (t >= TOTAL) { t = TOTAL; playing = false; setPlayBtn(); render(); return; }
+  render();
+  requestAnimationFrame(tick);
+}
+function play() {
+  if (t >= TOTAL) { resetAll(); }
+  playing = true; lastNow = null; setPlayBtn();
+  requestAnimationFrame(tick);
+}
+function pause() { playing = false; setPlayBtn(); }
+function resetAll() {
+  t = 0; curScene = -2; placed.length = 0;
+  pinLayer.clearLayers(); route.setLatLngs([]);
+  hideCard(); render();
+}
+function jumpTo(tt) {
+  // bangun ulang keadaan sampai detik tt (pin + rute)
+  t = Math.min(tt, TOTAL - 0.01);
+  curScene = -2; placed.length = 0;
+  pinLayer.clearLayers(); route.setLatLngs([]);
+  const idx = sceneIndexAt(t);
+  for (let i = 0; i < idx && i < PLACES.length; i++) dropPin(PLACES[i], i);
+  if (idx >= 0 && idx < PLACES.length && !placed[idx]) dropPin(PLACES[idx], idx);
+  render();
+  if (playing) { lastNow = null; }
+}
+function setPlayBtn() {
+  document.getElementById("btnPlay").textContent = playing ? "JEDA" : (t >= TOTAL ? "PUTAR LAGI" : "LANJUT");
+}
+
+document.getElementById("btnPlay").addEventListener("click", () => playing ? pause() : play());
+document.getElementById("btnRestart").addEventListener("click", () => { resetAll(); play(); });
+document.getElementById("btnStart").addEventListener("click", () => {
+  document.getElementById("startscreen").hidden = true;
+  play();
+});
+document.getElementById("progress").addEventListener("click", (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  jumpTo(TOTAL * (e.clientX - r.left) / r.width);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "p" || e.key === "P" || e.key === " ") { e.preventDefault(); playing ? pause() : play(); }
+  if (e.key === "r" || e.key === "R") { resetAll(); play(); }
+});
+
+/* mulai */
+if (AUTO) {
+  document.getElementById("startscreen").hidden = true;
+  const startT = parseFloat(params.get("t") || "0");
+  if (startT > 0) jumpTo(startT);
+  play();
+} else if (reduced) {
+  document.getElementById("startscreen").hidden = true;
+  jumpTo(0); // tampilkan keadaan akhir statis
+  t = TOTAL; render();
+}
+</script>
+</body>
+</html>
