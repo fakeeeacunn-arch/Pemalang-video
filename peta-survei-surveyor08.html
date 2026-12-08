@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Peta Survei Surveyor 08 — TPS3R & Bank Sampah Pedurungan, Semarang</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -19,7 +19,7 @@
   .tombol button.aktif{background:#14532d;color:#fff}
   #daftar{padding:6px 10px 16px}
   .grup{font-weight:700;font-size:13px;margin:14px 0 6px;color:#14532d}
-  .item{padding:7px 9px;border:1px solid #dde5dd;border-radius:8px;margin-bottom:5px;background:#fff;cursor:pointer;font-size:13px}
+  .item{padding:12px;border:1px solid #dde5dd;border-radius:12px;margin:8px 0;background:#fff;cursor:pointer;font-size:13.5px;box-shadow:0 1px 4px rgba(20,52,42,.07)}
   .item:hover{border-color:#14532d}
   .item b{display:block;font-size:13.5px}
   .item span{color:#4c6156;font-size:12px}
@@ -46,7 +46,30 @@
   .catatan{font-size:12px;background:#fff8e1;border:1px solid #f0d48a;border-radius:8px;padding:8px 10px;margin:10px;line-height:1.45}
   .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
   .pin i{transform:rotate(45deg);font-style:normal;color:#fff;font-weight:800;font-size:11px}
-  @media(max-width:760px){#bungkus{flex-direction:column;height:auto}#peta{height:44vh;flex:none;position:sticky;top:0;z-index:500}#panel{width:100%;max-width:none;flex:none;overflow:visible;border-left:none;border-top:1px solid #cfd8cf}}
+  @media(max-width:760px){
+    body{font-size:16px}
+    #bungkus{flex-direction:column;height:auto;padding-bottom:84px}
+    #peta{height:56dvh;flex:none;position:sticky;top:0;z-index:500}
+    #panel{width:100%;max-width:none;flex:none;overflow:visible;border-left:none;border-top:1px solid #cfd8cf;background:#eef3ee}
+    #alat{padding:14px}
+    #alat h1{font-size:19px;line-height:1.35}
+    #cari{padding:13px 14px;font-size:16px;border-radius:12px}
+    .tombol button{min-height:48px;font-size:14.5px;border-radius:12px;padding:10px 8px}
+    .item{font-size:15.5px;line-height:1.55}
+    .item b{font-size:16px}
+    .item span{font-size:13.5px}
+    .item .ubah{width:100%;min-height:48px;font-size:15px;border-radius:10px;margin-top:10px}
+    #planning{border-radius:14px;padding:13px}
+    #navigasi{bottom:92px;left:10px;right:10px;border-radius:16px}
+    .leaflet-popup-content{font-size:15px;line-height:1.55;min-width:230px}
+    .leaflet-popup-content button{min-height:44px}
+    #bilah-bawah{display:flex}
+  }
+  #bilah-bawah{display:none;position:fixed;left:0;right:0;bottom:0;z-index:1300;background:#14532d;
+    padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:8px;box-shadow:0 -4px 18px rgba(20,52,42,.35)}
+  #bilah-bawah button{flex:1;min-height:52px;border:none;border-radius:12px;background:rgba(255,255,255,.14);
+    color:#fff;font-weight:800;font-size:14px;cursor:pointer}
+  #bilah-bawah button:active{background:#b45309}
 </style>
 </head>
 <body>
@@ -106,6 +129,12 @@
     <div id="daftar"></div>
   </aside>
 </div>
+<nav id="bilah-bawah" aria-label="Menu bawah">
+  <button id="bb-peta">Peta</button>
+  <button id="bb-daftar">Daftar titik</button>
+  <button id="bb-planning">Planning</button>
+  <button id="bb-lokasi">Lokasi saya</button>
+</nav>
 <div id="navigasi" role="region" aria-label="Navigasi">
   <div id="nav-judul"><span id="panah-arah">&#8593;</span> <span id="nav-tujuan">Navigasi</span></div>
   <div id="nav-info"></div>
@@ -486,6 +515,11 @@ document.getElementById('lokasi-saya').onclick=function(){
     peta.flyTo([posisiSaya.lat,posisiSaya.lon],17);
   },()=>alert('Izin lokasi ditolak atau GPS tidak tersedia.'));
 };
+function gulirKe(el){ if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }
+document.getElementById('bb-peta').onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
+document.getElementById('bb-daftar').onclick=()=>gulirKe(document.getElementById('daftar'));
+document.getElementById('bb-planning').onclick=()=>gulirKe(document.getElementById('planning'));
+document.getElementById('bb-lokasi').onclick=()=>document.getElementById('lokasi-saya').click();
 window.ubahStatus = function(no){
   if(statusSelesai[no]) delete statusSelesai[no]; else statusSelesai[no]=true;
   simpanStatus();
