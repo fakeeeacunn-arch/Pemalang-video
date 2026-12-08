@@ -31,6 +31,18 @@
   .aksi button.merah{border-color:#b91c1c;color:#b91c1c}
   .legenda{font-size:12px;line-height:1.9}
   .titik-legenda{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+  #navigasi{position:fixed;left:12px;right:12px;bottom:12px;z-index:1200;background:#fff;border:1px solid #cfd8cf;border-radius:14px;box-shadow:0 8px 28px rgba(20,52,42,.28);padding:12px 14px;display:none}
+  #navigasi.tampil{display:block}
+  #nav-judul{font-weight:800;font-size:15px;color:#14532d}
+  #nav-info{font-size:13px;margin:3px 0 8px;color:#33473c;line-height:1.5}
+  #nav-langkah{max-height:128px;overflow-y:auto;font-size:12.5px;line-height:1.65;border-top:1px solid #e3eae3;padding-top:7px}
+  #nav-langkah .dekat{font-weight:800;color:#b45309}
+  .nav-tombol{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+  .nav-tombol button{flex:1;min-height:42px;border-radius:9px;font-weight:700;font-size:13px;cursor:pointer;border:1px solid #14532d;background:#fff;color:#14532d;padding:6px}
+  .nav-tombol button.utama{background:#14532d;color:#fff}
+  .nav-tombol button.oranye{background:#b45309;border-color:#b45309;color:#fff}
+  #panah-arah{display:inline-block;font-size:20px;line-height:1;transition:transform .4s}
+  @media(min-width:761px){#navigasi{left:auto;width:400px}}
   .catatan{font-size:12px;background:#fff8e1;border:1px solid #f0d48a;border-radius:8px;padding:8px 10px;margin:10px;line-height:1.45}
   .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
   .pin i{transform:rotate(45deg);font-style:normal;color:#fff;font-weight:800;font-size:11px}
@@ -84,6 +96,7 @@
         <span class="titik-legenda" style="background:#1d4ed8"></span>Kantor kelurahan&nbsp;
         <span class="titik-legenda" style="background:#dc2626"></span>Lokasi saya
       </div>
+      <button id="lokasi-saya" style="width:100%;margin-top:9px;border:1px solid #dc2626;border-radius:9px;padding:10px;background:#fff;color:#dc2626;font-weight:700;font-size:14px;cursor:pointer">Tampilkan &amp; ikuti lokasi saya</button>
       <button id="terdekat" style="width:100%;margin-top:9px;border:none;border-radius:9px;padding:10px;background:#14532d;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Rekomendasi titik terdekat belum selesai</button>
       <div id="rekomendasi"></div>
       <div id="kemajuan" style="margin-top:9px;font-size:13px;font-weight:700;color:#14532d"></div>
@@ -92,6 +105,17 @@
     <div class="catatan"><b>Cara membaca peta:</b> penanda diletakkan di titik tengah wilayah RW dari OpenStreetMap, digeser sedikit supaya tidak bertumpuk. Itu <b>perkiraan area</b>, bukan titik fasilitas persis. Koordinat persis (akurasi ≤10 m) dicatat dengan GPS saat survei di lokasi. Ketuk nama di daftar untuk melompat ke penandanya; tautan di popup membuka rute Google Maps ke area RW tersebut.</div>
     <div id="daftar"></div>
   </aside>
+</div>
+<div id="navigasi" role="region" aria-label="Navigasi">
+  <div id="nav-judul"><span id="panah-arah">&#8593;</span> <span id="nav-tujuan">Navigasi</span></div>
+  <div id="nav-info"></div>
+  <div id="nav-langkah"></div>
+  <div class="nav-tombol">
+    <button id="nav-selesai" class="utama">Sampai &amp; tandai selesai</button>
+    <button id="nav-google">Buka Google Maps</button>
+    <button id="nav-suara">Suara: mati</button>
+    <button id="nav-berhenti" class="oranye">Berhenti</button>
+  </div>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -126,7 +150,8 @@ function isiPopup(t){
     '<br>'+t.alamat+', Kelurahan '+t.kel+', Kecamatan '+t.kec+', Kota Semarang'+
     '<br><small>Penanda di perkiraan area RW '+(t.rw||'—')+' (titik tengah RW, OpenStreetMap). Catat koordinat GPS persis saat survei.</small>'+
     '<br><a href="'+rute+'" target="_blank" rel="noopener">Rute ke area ini (Google Maps)</a>'+
-    '<br><button onclick="berikutnyaDari('+t.no+')" style="margin-top:7px;margin-right:6px;border:1px solid #14532d;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;color:#14532d;background:#fff">Titik belum selesai terdekat dari sini</button>'+
+    '<br><button onclick="mulaiNavigasi('+t.no+')" style="margin-top:7px;margin-right:6px;border:none;border-radius:8px;padding:8px 12px;font-weight:800;cursor:pointer;color:#fff;background:#14532d">Navigasi ke sini</button>'+
+    '<button onclick="berikutnyaDari('+t.no+')" style="margin-top:7px;margin-right:6px;border:1px solid #14532d;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;color:#14532d;background:#fff">Titik belum selesai terdekat dari sini</button>'+
     '<br><textarea rows="2" placeholder="Catatan titik ini (tersimpan otomatis)" oninput="simpanCatatan('+t.no+',this.value)" style="width:100%;margin-top:7px;border:1px solid #b9c8b9;border-radius:8px;padding:6px;font:inherit;font-size:12.5px">'+(catatanTitik[t.no]||'')+'</textarea>'+
     '<button onclick="ubahStatus('+t.no+')" style="margin-top:7px;border:none;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;color:#fff;background:'+(sudah?'#b45309':'#15803d')+'">'+(sudah?'Tandai belum selesai':'Tandai selesai')+'</button>';
 }
@@ -307,6 +332,132 @@ document.getElementById('cetak').onclick=function(){
   w.document.write('<title>Daftar Hari '+hariSekarang+'</title><h2>Target Survei Hari '+hariSekarang+' ('+hari.length+' titik)</h2><ol>'+
     hari.map(t=>'<li>'+(statusSelesai[t.no]?'[x] ':'[ ] ')+t.no+'. '+t.nama+' — '+t.alamat+', '+t.kel+'</li>').join('')+'</ol>');
   w.document.close(); w.print();
+};
+let tujuanNav=null, garisRute=null, pantauGPS=null, posisiSaya=null, suaraNav=false, langkahNav=[], langkahDibaca=-1;
+function arahDerajat(a,b,c,d){
+  const rad=x=>x*Math.PI/180;
+  const y=Math.sin(rad(d-b))*Math.cos(rad(c));
+  const x=Math.cos(rad(a))*Math.sin(rad(c))-Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));
+  return (Math.atan2(y,x)*180/Math.PI+360)%360;
+}
+function terjemahManuver(m){
+  const arah={'left':'belok kiri','right':'belok kanan','slight left':'belok kiri landai','slight right':'belok kanan landai',
+    'sharp left':'belok kiri tajam','sharp right':'belok kanan tajam','straight':'lurus','uturn':'putar balik'}[m.modifier]||'';
+  if(m.type==='depart') return 'Mulai jalan'+(arah?' '+arah:'');
+  if(m.type==='arrive') return 'Sampai di tujuan';
+  if(m.type==='roundabout'||m.type==='rotary') return 'Masuk bundaran, keluar di pintu '+(m.exit||'berikutnya');
+  if(m.type==='merge') return 'Bergabung ke jalan utama';
+  if(m.type==='fork') return 'Di percabangan ambil '+(m.modifier&&m.modifier.includes('left')?'kiri':'kanan');
+  if(m.type==='end of road') return 'Di ujung jalan '+(arah||'belok');
+  return arah?('Kemudian '+arah):'Terus jalan';
+}
+function bicara(teks){
+  if(!suaraNav||!window.speechSynthesis) return;
+  const u=new SpeechSynthesisUtterance(teks); u.lang='id-ID'; speechSynthesis.speak(u);
+}
+function perbaruiNavInfo(){
+  if(!tujuanNav) return;
+  const info=document.getElementById('nav-info');
+  if(posisiSaya){
+    const j=jarakMeter(posisiSaya.lat,posisiSaya.lon,tujuanNav.lat,tujuanNav.lon);
+    const der=arahDerajat(posisiSaya.lat,posisiSaya.lon,tujuanNav.lat,tujuanNav.lon);
+    document.getElementById('panah-arah').style.transform='rotate('+der+'deg)';
+    info.innerHTML='Jarak garis lurus ke tujuan: <b>'+teksJarak(j)+'</b>. Posisi GPS diperbarui langsung.';
+    if(j<60) info.innerHTML+=' <b>Sudah sangat dekat dengan area tujuan.</b>';
+  }else{
+    info.textContent='Menunggu posisi GPS… izinkan akses lokasi agar rute dan jarak dihitung dari posisi Tuan.';
+  }
+}
+async function gambarRute(){
+  if(!tujuanNav||!posisiSaya) return;
+  const url='https://router.project-osrm.org/route/v1/driving/'+posisiSaya.lon+','+posisiSaya.lat+';'+
+    tujuanNav.lon+','+tujuanNav.lat+'?overview=full&geometries=geojson&steps=true';
+  try{
+    const r=await fetch(url); const d=await r.json();
+    if(!d.routes||!d.routes.length) throw new Error('rute kosong');
+    const rute=d.routes[0];
+    if(garisRute) peta.removeLayer(garisRute);
+    garisRute=L.geoJSON(rute.geometry,{style:{color:'#14532d',weight:6,opacity:.85}}).addTo(peta);
+    peta.fitBounds(garisRute.getBounds().pad(0.12));
+    langkahNav=[];
+    rute.legs.forEach(leg=>leg.steps.forEach(st=>{
+      langkahNav.push({teks:terjemahManuver(st.maneuver)+(st.name?' ke '+st.name:''),
+        jarak:st.distance, lat:st.maneuver.location[1], lon:st.maneuver.location[0]});
+    }));
+    langkahDibaca=-1;
+    document.getElementById('nav-langkah').innerHTML=
+      '<b>Rute jalan: '+teksJarak(rute.distance)+' &middot; perkiraan '+Math.max(1,Math.round(rute.duration/60))+' menit</b><br>'+
+      langkahNav.map((l,i)=>(i+1)+'. '+l.teks+(l.jarak>30?' ('+teksJarak(l.jarak)+')':'')).join('<br>');
+    bicara('Navigasi ke '+tujuanNav.nama+'. Jarak '+teksJarak(rute.distance)+'.');
+  }catch(e){
+    document.getElementById('nav-langkah').innerHTML=
+      'Rute jalan tidak dapat diambil saat ini. Gunakan tombol Buka Google Maps untuk petunjuk arah lengkap.';
+  }
+}
+let ruteTerakhir=0;
+function mulaiPantauGPS(){
+  if(pantauGPS!==null||!navigator.geolocation) return;
+  pantauGPS=navigator.geolocation.watchPosition(pos=>{
+    posisiSaya={lat:pos.coords.latitude,lon:pos.coords.longitude};
+    if(penandaSaya) peta.removeLayer(penandaSaya);
+    penandaSaya=L.marker([posisiSaya.lat,posisiSaya.lon],{icon:ikon('#dc2626','S')}).addTo(peta)
+      .bindPopup('<b>Lokasi saya</b><br><small>Akurasi GPS ±'+Math.round(pos.coords.accuracy)+' m</small>');
+    perbaruiNavInfo();
+    const kini=Date.now();
+    if(tujuanNav&&kini-ruteTerakhir>20000){ ruteTerakhir=kini; gambarRute(); }
+    if(tujuanNav&&langkahNav.length){
+      let terdekat=0,jarakMin=1e12;
+      langkahNav.forEach((l,i)=>{const j=jarakMeter(posisiSaya.lat,posisiSaya.lon,l.lat,l.lon);
+        if(j<jarakMin){jarakMin=j;terdekat=i;}});
+      if(terdekat!==langkahDibaca&&jarakMin<120){
+        langkahDibaca=terdekat;
+        bicara(langkahNav[terdekat].teks);
+      }
+    }
+  },()=>{ document.getElementById('nav-info').textContent='Izin lokasi ditolak atau GPS tidak tersedia. Rute tetap bisa dibuka lewat Google Maps.'; },
+  {enableHighAccuracy:true,maximumAge:5000,timeout:15000});
+}
+window.mulaiNavigasi=function(no){
+  tujuanNav=TITIK.find(t=>t.no===no);
+  document.getElementById('navigasi').classList.add('tampil');
+  document.getElementById('nav-tujuan').textContent='Ke '+tujuanNav.no+'. '+tujuanNav.nama;
+  document.getElementById('nav-langkah').innerHTML='Menghitung rute jalan…';
+  penanda[no].closePopup();
+  mulaiPantauGPS(); perbaruiNavInfo(); ruteTerakhir=Date.now(); gambarRute();
+  if(!posisiSaya) peta.flyTo([tujuanNav.lat,tujuanNav.lon],16);
+};
+function berhentiNavigasi(){
+  tujuanNav=null; langkahNav=[];
+  if(garisRute){ peta.removeLayer(garisRute); garisRute=null; }
+  document.getElementById('navigasi').classList.remove('tampil');
+  if(window.speechSynthesis) speechSynthesis.cancel();
+}
+document.getElementById('nav-berhenti').onclick=berhentiNavigasi;
+document.getElementById('nav-google').onclick=function(){
+  if(!tujuanNav) return;
+  let url='https://www.google.com/maps/dir/?api=1&destination='+tujuanNav.lat+','+tujuanNav.lon+'&travelmode=driving';
+  if(posisiSaya) url+='&origin='+posisiSaya.lat+','+posisiSaya.lon;
+  window.open(url,'_blank');
+};
+document.getElementById('nav-suara').onclick=function(){
+  suaraNav=!suaraNav; this.textContent='Suara: '+(suaraNav?'hidup':'mati');
+  if(suaraNav) bicara('Suara petunjuk arah dihidupkan.');
+  else if(window.speechSynthesis) speechSynthesis.cancel();
+};
+document.getElementById('nav-selesai').onclick=function(){
+  if(!tujuanNav) return;
+  const no=tujuanNav.no;
+  if(!statusSelesai[no]) ubahStatus(no);
+  berhentiNavigasi();
+  berikutnyaDari(no);
+};
+document.getElementById('lokasi-saya').onclick=function(){
+  mulaiPantauGPS();
+  if(posisiSaya) peta.flyTo([posisiSaya.lat,posisiSaya.lon],17);
+  else if(navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>{
+    posisiSaya={lat:p.coords.latitude,lon:p.coords.longitude};
+    peta.flyTo([posisiSaya.lat,posisiSaya.lon],17);
+  },()=>alert('Izin lokasi ditolak atau GPS tidak tersedia.'));
 };
 window.ubahStatus = function(no){
   if(statusSelesai[no]) delete statusSelesai[no]; else statusSelesai[no]=true;
