@@ -11,13 +11,13 @@
   header h1{font-size:17px;margin:0} header p{margin:3px 0 0;font-size:12.5px;opacity:.92}
   #bungkus{display:flex;height:calc(100vh - 64px)}
   #peta{flex:1;min-height:300px}
-  #panel{width:340px;max-width:88vw;background:#f6f8f6;border-left:1px solid #cfd8cf;display:flex;flex-direction:column}
+  #panel{width:340px;max-width:88vw;background:#f6f8f6;border-left:1px solid #cfd8cf;display:flex;flex-direction:column;overflow-y:auto}
   #alat{padding:10px;border-bottom:1px solid #dbe3db}
   #cari{width:100%;padding:9px 10px;border:1px solid #b9c8b9;border-radius:8px;font-size:14px}
   .tombol{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
   .tombol button{border:1px solid #14532d;background:#fff;color:#14532d;border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer}
   .tombol button.aktif{background:#14532d;color:#fff}
-  #daftar{overflow-y:auto;padding:6px 10px 16px}
+  #daftar{padding:6px 10px 16px}
   .grup{font-weight:700;font-size:13px;margin:14px 0 6px;color:#14532d}
   .item{padding:7px 9px;border:1px solid #dde5dd;border-radius:8px;margin-bottom:5px;background:#fff;cursor:pointer;font-size:13px}
   .item:hover{border-color:#14532d}
@@ -34,7 +34,7 @@
   .catatan{font-size:12px;background:#fff8e1;border:1px solid #f0d48a;border-radius:8px;padding:8px 10px;margin:10px;line-height:1.45}
   .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
   .pin i{transform:rotate(45deg);font-style:normal;color:#fff;font-weight:800;font-size:11px}
-  @media(max-width:760px){#bungkus{flex-direction:column}#peta{height:52vh;flex:none}#panel{width:100%;max-width:none;flex:1;border-left:none;border-top:1px solid #cfd8cf}}
+  @media(max-width:760px){#bungkus{flex-direction:column;height:auto}#peta{height:44vh;flex:none;position:sticky;top:0;z-index:500}#panel{width:100%;max-width:none;flex:none;overflow:visible;border-left:none;border-top:1px solid #cfd8cf}}
 </style>
 </head>
 <body>
@@ -338,6 +338,8 @@ function gambarDaftar(){
   const grup = {};
   const jmlSelesai = TITIK.filter(t=>statusSelesai[t.no]).length;
   document.getElementById('kemajuan').textContent = 'Kemajuan survei: '+jmlSelesai+' dari '+TITIK.length+' titik selesai';
+  document.querySelector('[data-status="selesai"]').textContent='Selesai ('+jmlSelesai+')';
+  document.querySelector('[data-status="belum"]').textContent='Belum selesai ('+(TITIK.length-jmlSelesai)+')';
   document.getElementById('batang').style.width = (jmlSelesai/TITIK.length*100)+'%';
   TITIK.filter(t=>(saring==='semua'||t.jenis===saring) &&
     (saringStatus==='semua'||(saringStatus==='selesai')===!!statusSelesai[t.no]) &&
