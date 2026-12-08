@@ -51,6 +51,8 @@
         <button data-status="selesai">Selesai</button>
         <button data-status="belum">Belum selesai</button>
       </div>
+      <button id="terdekat" style="width:100%;margin-top:9px;border:none;border-radius:9px;padding:10px;background:#14532d;color:#fff;font-weight:700;font-size:14px;cursor:pointer">Rekomendasi titik terdekat belum selesai</button>
+      <div id="rekomendasi"></div>
       <div id="kemajuan" style="margin-top:9px;font-size:13px;font-weight:700;color:#14532d"></div>
       <div style="height:8px;background:#dbe3db;border-radius:99px;margin-top:4px;overflow:hidden"><div id="batang" style="height:100%;width:0;background:#15803d;transition:width .3s"></div></div>
     </div>
@@ -91,7 +93,8 @@ function isiPopup(t){
     '<br>'+t.alamat+', Kelurahan '+t.kel+', Kecamatan '+t.kec+', Kota Semarang'+
     '<br><small>Penanda di perkiraan area RW '+(t.rw||'—')+' (titik tengah RW, OpenStreetMap). Catat koordinat GPS persis saat survei.</small>'+
     '<br><a href="'+rute+'" target="_blank" rel="noopener">Rute ke area ini (Google Maps)</a>'+
-    '<br><button onclick="ubahStatus('+t.no+')" style="margin-top:7px;border:none;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;color:#fff;background:'+(sudah?'#b45309':'#15803d')+'">'+(sudah?'Tandai belum selesai':'Tandai selesai')+'</button>';
+    '<br><button onclick="berikutnyaDari('+t.no+')" style="margin-top:7px;margin-right:6px;border:1px solid #14532d;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;color:#14532d;background:#fff">Titik belum selesai terdekat dari sini</button>'+
+    '<button onclick="ubahStatus('+t.no+')" style="margin-top:7px;border:none;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;color:#fff;background:'+(sudah?'#b45309':'#15803d')+'">'+(sudah?'Tandai belum selesai':'Tandai selesai')+'</button>';
 }
 const penanda = {};
 TITIK.forEach(t=>{
@@ -99,6 +102,65 @@ TITIK.forEach(t=>{
   m.bindPopup(isiPopup(t));
   penanda[t.no]=m;
 });
+function jarakMeter(a,b,c,d){
+  const R=6371000, rad=x=>x*Math.PI/180;
+  const dLat=rad(c-a), dLon=rad(d-b);
+  const h=Math.sin(dLat/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function teksJarak(m){ return m<1000 ? Math.round(m)+' m' : (m/1000).toFixed(2).replace('.',',')+' km'; }
+let penandaSaya=null, garisTerdekat=null;
+function tampilRekomendasi(lat,lon,sumber){
+  const belum = TITIK.filter(t=>!statusSelesai[t.no])
+    .map(t=>({t, j:jarakMeter(lat,lon,t.lat,t.lon)}))
+    .sort((a,b)=>a.j-b.j).slice(0,8);
+  const kotak = document.getElementById('rekomendasi');
+  if(!belum.length){ kotak.innerHTML='<div class="catatan" style="margin:10px 0 0">Semua titik sudah selesai. Kerja bagus!</div>'; return; }
+  kotak.innerHTML = '<div class="grup">Terdekat dari '+sumber+' (belum selesai)</div>' + belum.map((x,i)=>
+    '<div class="item" data-lompat="'+x.t.no+'"><b>'+(i+1)+'. '+x.t.no+'. '+x.t.nama+'</b>'+
+    '<span>'+x.t.kel+' RW '+(x.t.rw||'—')+' &middot; jarak perkiraan '+teksJarak(x.j)+'</span></div>').join('');
+  kotak.querySelectorAll('[data-lompat]').forEach(el=>el.onclick=()=>{
+    const t=TITIK.find(y=>y.no==el.dataset.lompat);
+    peta.flyTo([t.lat,t.lon],17); setTimeout(()=>penanda[t.no].openPopup(),650);
+    if(innerWidth<=760) scrollTo({top:0,behavior:'smooth'});
+  });
+  if(garisTerdekat) peta.removeLayer(garisTerdekat);
+  garisTerdekat = L.polyline([[lat,lon],[belum[0].t.lat,belum[0].t.lon]],
+    {color:'#b45309',weight:3,dashArray:'7 7'}).addTo(peta);
+  peta.flyTo([belum[0].t.lat,belum[0].t.lon],16);
+  setTimeout(()=>penanda[belum[0].t.no].openPopup(),700);
+}
+document.getElementById('terdekat').onclick=function(){
+  const tombol=this; tombol.textContent='Mencari lokasi…';
+  const selesaiCari=()=>{ tombol.textContent='Rekomendasi titik terdekat belum selesai'; };
+  if(!navigator.geolocation){
+    const c=peta.getCenter(); tampilRekomendasi(c.lat,c.lng,'tengah peta'); selesaiCari(); return;
+  }
+  navigator.geolocation.getCurrentPosition(pos=>{
+    selesaiCari();
+    const {latitude:lat, longitude:lon, accuracy} = pos.coords;
+    if(penandaSaya) peta.removeLayer(penandaSaya);
+    penandaSaya = L.marker([lat,lon],{icon:ikon('#dc2626','S')}).addTo(peta)
+      .bindPopup('<b>Lokasi saya</b><br><small>Akurasi GPS ±'+Math.round(accuracy)+' m</small>');
+    tampilRekomendasi(lat,lon,'lokasi saya');
+  }, ()=>{
+    selesaiCari();
+    const c=peta.getCenter();
+    tampilRekomendasi(c.lat,c.lng,'tengah peta (izin lokasi ditolak/tidak tersedia)');
+  }, {enableHighAccuracy:true, timeout:12000});
+};
+window.berikutnyaDari = function(no){
+  const asal = TITIK.find(x=>x.no===no);
+  const calon = TITIK.filter(t=>t.no!==no && !statusSelesai[t.no])
+    .map(t=>({t, j:jarakMeter(asal.lat,asal.lon,t.lat,t.lon)}))
+    .sort((a,b)=>a.j-b.j)[0];
+  if(!calon){ alert('Semua titik lain sudah selesai.'); return; }
+  if(garisTerdekat) peta.removeLayer(garisTerdekat);
+  garisTerdekat = L.polyline([[asal.lat,asal.lon],[calon.t.lat,calon.t.lon]],
+    {color:'#b45309',weight:3,dashArray:'7 7'}).addTo(peta);
+  peta.flyTo([calon.t.lat,calon.t.lon],17);
+  setTimeout(()=>penanda[calon.t.no].openPopup(),650);
+};
 window.ubahStatus = function(no){
   if(statusSelesai[no]) delete statusSelesai[no]; else statusSelesai[no]=true;
   simpanStatus();
