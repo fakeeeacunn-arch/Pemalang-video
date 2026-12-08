@@ -46,6 +46,13 @@
         <button data-saring="TPS3R">TPS3R (2)</button>
         <button data-saring="Bank Sampah">Bank Sampah (92)</button>
       </div>
+      <div class="tombol">
+        <button data-status="semua" class="aktif">Semua status</button>
+        <button data-status="selesai">Selesai</button>
+        <button data-status="belum">Belum selesai</button>
+      </div>
+      <div id="kemajuan" style="margin-top:9px;font-size:13px;font-weight:700;color:#14532d"></div>
+      <div style="height:8px;background:#dbe3db;border-radius:99px;margin-top:4px;overflow:hidden"><div id="batang" style="height:100%;width:0;background:#15803d;transition:width .3s"></div></div>
     </div>
     <div class="catatan"><b>Cara membaca peta:</b> penanda diletakkan di titik tengah wilayah RW dari OpenStreetMap, digeser sedikit supaya tidak bertumpuk. Itu <b>perkiraan area</b>, bukan titik fasilitas persis. Koordinat persis (akurasi ≤10 m) dicatat dengan GPS saat survei di lokasi. Ketuk nama di daftar untuk melompat ke penandanya; tautan di popup membuka rute Google Maps ke area RW tersebut.</div>
     <div id="daftar"></div>
@@ -68,17 +75,38 @@ function ikon(warna, huruf){
   return L.divIcon({className:'', iconSize:[26,26], iconAnchor:[13,24], popupAnchor:[0,-22],
     html:'<div class="pin" style="background:'+warna+'"><i>'+huruf+'</i></div>'});
 }
+const KUNCI = 'peta-survei-surveyor08-status';
+let statusSelesai = {};
+try{ statusSelesai = JSON.parse(localStorage.getItem(KUNCI)||'{}'); }catch(e){ statusSelesai = {}; }
+function simpanStatus(){ try{ localStorage.setItem(KUNCI, JSON.stringify(statusSelesai)); }catch(e){} }
+function ikonTitik(t){
+  if(statusSelesai[t.no]) return ikon('#6b7280','✓');
+  const tps = t.jenis==='TPS3R';
+  return ikon(tps?'#b45309':'#15803d', tps?'T':'B');
+}
+function isiPopup(t){
+  const rute = 'https://www.google.com/maps/dir/?api=1&destination='+t.lat+','+t.lon;
+  const sudah = !!statusSelesai[t.no];
+  return '<b>'+t.no+'. '+t.nama+'</b> '+(sudah?'<span class="lencana" style="background:#6b7280">SELESAI</span>':'<span class="lencana" style="background:#b45309">BELUM SELESAI</span>')+
+    '<br>'+t.alamat+', Kelurahan '+t.kel+', Kecamatan '+t.kec+', Kota Semarang'+
+    '<br><small>Penanda di perkiraan area RW '+(t.rw||'—')+' (titik tengah RW, OpenStreetMap). Catat koordinat GPS persis saat survei.</small>'+
+    '<br><a href="'+rute+'" target="_blank" rel="noopener">Rute ke area ini (Google Maps)</a>'+
+    '<br><button onclick="ubahStatus('+t.no+')" style="margin-top:7px;border:none;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;color:#fff;background:'+(sudah?'#b45309':'#15803d')+'">'+(sudah?'Tandai belum selesai':'Tandai selesai')+'</button>';
+}
 const penanda = {};
 TITIK.forEach(t=>{
-  const tps = t.jenis==='TPS3R';
-  const m = L.marker([t.lat,t.lon],{icon:ikon(tps?'#b45309':'#15803d', tps?'T':'B')}).addTo(peta);
-  const rute = 'https://www.google.com/maps/dir/?api=1&destination='+t.lat+','+t.lon;
-  m.bindPopup('<b>'+t.no+'. '+t.nama+'</b><br>'+t.alamat+', Kelurahan '+t.kel+
-    ', Kecamatan '+t.kec+', Kota Semarang<br><small>Penanda di perkiraan area RW '+(t.rw||'—')+
-    ' (titik tengah RW, OpenStreetMap). Catat koordinat GPS persis saat survei.</small>'+
-    '<br><a href="'+rute+'" target="_blank" rel="noopener">Rute ke area ini (Google Maps)</a>');
+  const m = L.marker([t.lat,t.lon],{icon:ikonTitik(t)}).addTo(peta);
+  m.bindPopup(isiPopup(t));
   penanda[t.no]=m;
 });
+window.ubahStatus = function(no){
+  if(statusSelesai[no]) delete statusSelesai[no]; else statusSelesai[no]=true;
+  simpanStatus();
+  const t = TITIK.find(x=>x.no===no);
+  penanda[no].setIcon(ikonTitik(t));
+  penanda[no].setPopupContent(isiPopup(t));
+  gambarDaftar();
+};
 // Lingkaran area RW + label jumlah titik
 RW.forEach(r=>{
   L.circle([r.lat,r.lon],{radius:260,color:'#14532d',weight:1,fillColor:'#22c55e',fillOpacity:.08}).addTo(peta)
@@ -94,11 +122,16 @@ RW.forEach(r=>{
 
 const daftar = document.getElementById('daftar');
 let saring = 'semua';
+let saringStatus = 'semua';
 function gambarDaftar(){
   const kata = document.getElementById('cari').value.trim().toLowerCase();
   daftar.innerHTML='';
   const grup = {};
+  const jmlSelesai = TITIK.filter(t=>statusSelesai[t.no]).length;
+  document.getElementById('kemajuan').textContent = 'Kemajuan survei: '+jmlSelesai+' dari '+TITIK.length+' titik selesai';
+  document.getElementById('batang').style.width = (jmlSelesai/TITIK.length*100)+'%';
   TITIK.filter(t=>(saring==='semua'||t.jenis===saring) &&
+    (saringStatus==='semua'||(saringStatus==='selesai')===!!statusSelesai[t.no]) &&
     (t.nama.toLowerCase().includes(kata)||('rw '+(t.rw||'')).includes(kata)||t.kel.toLowerCase().includes(kata)))
    .forEach(t=>{ const g=t.kel+' — RW '+(t.rw||'belum jelas'); (grup[g]=grup[g]||[]).push(t); });
   const kunci = Object.keys(grup).sort();
@@ -108,17 +141,26 @@ function gambarDaftar(){
     h.textContent=g+' ('+grup[g].length+' titik)'; daftar.appendChild(h);
     grup[g].forEach(t=>{
       const d=document.createElement('div'); d.className='item';
-      d.innerHTML='<b>'+t.no+'. '+t.nama+' <span class="lencana '+(t.jenis==='TPS3R'?'b-tps3r':'b-bs')+'">'+t.jenis+'</span></b><span>'+t.alamat+'</span>';
+      const sudah = !!statusSelesai[t.no];
+      d.innerHTML='<b>'+(sudah?'✓ ':'')+t.no+'. '+t.nama+' <span class="lencana '+(t.jenis==='TPS3R'?'b-tps3r':'b-bs')+'">'+t.jenis+'</span> '+
+        '<span class="lencana" style="background:'+(sudah?'#6b7280':'#b45309')+'">'+(sudah?'SELESAI':'BELUM')+'</span></b><span>'+t.alamat+'</span>'+
+        '<br><button data-ubah="'+t.no+'" style="margin-top:6px;border:1px solid '+(sudah?'#b45309':'#15803d')+';background:#fff;color:'+(sudah?'#b45309':'#15803d')+';border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer">'+(sudah?'Tandai belum selesai':'Tandai selesai')+'</button>';
+      if(sudah) d.style.opacity='.72';
       d.onclick=()=>{ peta.flyTo([t.lat,t.lon],17); setTimeout(()=>penanda[t.no].openPopup(),650);
                      if(innerWidth<=760) scrollTo({top:0,behavior:'smooth'}); };
+      d.querySelector('[data-ubah]').onclick=(e)=>{ e.stopPropagation(); ubahStatus(t.no); };
       daftar.appendChild(d);
     });
   });
 }
 document.getElementById('cari').addEventListener('input',gambarDaftar);
-document.querySelectorAll('.tombol button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('.tombol button').forEach(x=>x.classList.remove('aktif'));
+document.querySelectorAll('[data-saring]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-saring]').forEach(x=>x.classList.remove('aktif'));
   b.classList.add('aktif'); saring=b.dataset.saring; gambarDaftar();
+});
+document.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-status]').forEach(x=>x.classList.remove('aktif'));
+  b.classList.add('aktif'); saringStatus=b.dataset.status; gambarDaftar();
 });
 gambarDaftar();
 const batas = L.latLngBounds(TITIK.map(t=>[t.lat,t.lon]));
