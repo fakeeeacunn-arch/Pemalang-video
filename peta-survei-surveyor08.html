@@ -300,7 +300,7 @@ document.getElementById('rute-hari').onclick=function(){
   const bagian=sisa.slice(0,10);
   const tujuan=bagian[bagian.length-1];
   const singgah=bagian.slice(0,-1).map(t=>t.lat+','+t.lon).join('|');
-  let url='https://www.google.com/maps/dir/?api=1&destination='+tujuan.lat+','+tujuan.lon+'&travelmode=driving';
+  let url='https://www.google.com/maps/dir/?api=1&destination='+tujuan.lat+','+tujuan.lon+'&travelmode=two-wheeler';
   if(singgah) url+='&waypoints='+encodeURIComponent(singgah);
   window.open(url,'_blank');
   if(sisa.length>10) alert('Rute dibuka untuk 10 titik pertama dari '+sisa.length+' titik tersisa hari ini. Setelah sebagian selesai, ketuk lagi untuk rute berikutnya.');
@@ -368,30 +368,57 @@ function perbaruiNavInfo(){
     info.textContent='Menunggu posisi GPS… izinkan akses lokasi agar rute dan jarak dihitung dari posisi Tuan.';
   }
 }
+function bacaPolyline(str){
+  let i=0,lat=0,lon=0; const hasil=[];
+  while(i<str.length){
+    let b,geser=0,nilai=0;
+    do{ b=str.charCodeAt(i++)-63; nilai|=(b&31)<<geser; geser+=5; }while(b>=32);
+    lat+= (nilai&1)? ~(nilai>>1) : (nilai>>1);
+    geser=0; nilai=0;
+    do{ b=str.charCodeAt(i++)-63; nilai|=(b&31)<<geser; geser+=5; }while(b>=32);
+    lon+= (nilai&1)? ~(nilai>>1) : (nilai>>1);
+    hasil.push([lat/1e6,lon/1e6]);
+  }
+  return hasil;
+}
+const MANUVER_MOTOR={1:'Mulai jalan',2:'Mulai jalan ke kanan',3:'Mulai jalan ke kiri',
+  4:'Sampai di tujuan',5:'Sampai di tujuan, di sebelah kanan',6:'Sampai di tujuan, di sebelah kiri',
+  7:'Jalan berganti nama',8:'Terus lurus',9:'Belok kanan landai',10:'Belok kanan',11:'Belok kanan tajam',
+  12:'Putar balik ke kanan',13:'Putar balik ke kiri',14:'Belok kiri tajam',15:'Belok kiri',16:'Belok kiri landai',
+  17:'Naik jalan layang lurus',18:'Naik jalan layang ke kanan',19:'Naik jalan layang ke kiri',
+  20:'Keluar ke kanan',21:'Keluar ke kiri',22:'Tetap lurus',23:'Tetap di kanan',24:'Tetap di kiri',
+  25:'Bergabung ke jalan utama',26:'Masuk bundaran',27:'Keluar bundaran'};
 async function gambarRute(){
   if(!tujuanNav||!posisiSaya) return;
-  const url='https://router.project-osrm.org/route/v1/driving/'+posisiSaya.lon+','+posisiSaya.lat+';'+
-    tujuanNav.lon+','+tujuanNav.lat+'?overview=full&geometries=geojson&steps=true';
   try{
-    const r=await fetch(url); const d=await r.json();
-    if(!d.routes||!d.routes.length) throw new Error('rute kosong');
-    const rute=d.routes[0];
+    const r=await fetch('https://valhalla1.openstreetmap.de/route',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({locations:[{lat:posisiSaya.lat,lon:posisiSaya.lon},
+        {lat:tujuanNav.lat,lon:tujuanNav.lon}],costing:'motorcycle',
+        directions_options:{units:'kilometers'}})});
+    const d=await r.json();
+    if(!d.trip||!d.trip.legs||!d.trip.legs.length) throw new Error('rute kosong');
+    const leg=d.trip.legs[0];
+    const titikJalan=bacaPolyline(leg.shape);
     if(garisRute) peta.removeLayer(garisRute);
-    garisRute=L.geoJSON(rute.geometry,{style:{color:'#14532d',weight:6,opacity:.85}}).addTo(peta);
+    garisRute=L.polyline(titikJalan,{color:'#14532d',weight:6,opacity:.85}).addTo(peta);
     peta.fitBounds(garisRute.getBounds().pad(0.12));
-    langkahNav=[];
-    rute.legs.forEach(leg=>leg.steps.forEach(st=>{
-      langkahNav.push({teks:terjemahManuver(st.maneuver)+(st.name?' ke '+st.name:''),
-        jarak:st.distance, lat:st.maneuver.location[1], lon:st.maneuver.location[0]});
-    }));
+    langkahNav=leg.maneuvers.map(m=>{
+      const p=titikJalan[m.begin_shape_index]||titikJalan[0];
+      return {teks:(MANUVER_MOTOR[m.type]||'Terus jalan')+
+        (m.street_names&&m.street_names.length?' ke '+m.street_names.join(' / '):''),
+        jarak:m.length*1000, lat:p[0], lon:p[1]};
+    });
     langkahDibaca=-1;
+    const totalJarak=d.trip.summary.length*1000;
     document.getElementById('nav-langkah').innerHTML=
-      '<b>Rute jalan: '+teksJarak(rute.distance)+' &middot; perkiraan '+Math.max(1,Math.round(rute.duration/60))+' menit</b><br>'+
+      '<b>Rute motor: '+teksJarak(totalJarak)+' &middot; perkiraan '+
+      Math.max(1,Math.round(d.trip.summary.time/60))+' menit naik motor</b><br>'+
       langkahNav.map((l,i)=>(i+1)+'. '+l.teks+(l.jarak>30?' ('+teksJarak(l.jarak)+')':'')).join('<br>');
-    bicara('Navigasi ke '+tujuanNav.nama+'. Jarak '+teksJarak(rute.distance)+'.');
+    bicara('Navigasi motor ke '+tujuanNav.nama+'. Jarak '+teksJarak(totalJarak)+'.');
   }catch(e){
     document.getElementById('nav-langkah').innerHTML=
-      'Rute jalan tidak dapat diambil saat ini. Gunakan tombol Buka Google Maps untuk petunjuk arah lengkap.';
+      'Rute motor tidak dapat diambil saat ini. Gunakan tombol Buka Google Maps untuk petunjuk arah motor.';
   }
 }
 let ruteTerakhir=0;
@@ -435,7 +462,7 @@ function berhentiNavigasi(){
 document.getElementById('nav-berhenti').onclick=berhentiNavigasi;
 document.getElementById('nav-google').onclick=function(){
   if(!tujuanNav) return;
-  let url='https://www.google.com/maps/dir/?api=1&destination='+tujuanNav.lat+','+tujuanNav.lon+'&travelmode=driving';
+  let url='https://www.google.com/maps/dir/?api=1&destination='+tujuanNav.lat+','+tujuanNav.lon+'&travelmode=two-wheeler';
   if(posisiSaya) url+='&origin='+posisiSaya.lat+','+posisiSaya.lon;
   window.open(url,'_blank');
 };
