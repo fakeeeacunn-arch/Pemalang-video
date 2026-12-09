@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Layout Tempat Duduk Bus Non-BRT Kendal</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#eef3ee;color:#1d2b23}
+main{max-width:560px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:22px;line-height:1.3;margin:4px 0 6px;color:#14532d}
+.sub{font-size:14px;line-height:1.6;color:#42564a;margin:0 0 14px}
+.bus{background:#fff;border:2px solid #14532d;border-radius:26px 26px 18px 18px;padding:16px 14px;box-shadow:0 6px 22px rgba(20,52,42,.14)}
+.depan{text-align:center;font-weight:800;letter-spacing:.12em;color:#14532d;font-size:13px;margin-bottom:12px}
+.baris{display:grid;grid-template-columns:1fr 1fr 44px 1fr 1fr;gap:8px;margin-bottom:8px;align-items:stretch}
+.kursi{min-height:52px;border:2px solid #1d4ed8;background:#2563eb;color:#fff;border-radius:12px 12px 6px 6px;
+ font-weight:800;font-size:15px;cursor:pointer;position:relative}
+.kursi:before{content:"";position:absolute;left:6px;right:6px;top:5px;height:7px;border-radius:4px;background:#facc15}
+.kursi.terisi{background:#b45309;border-color:#92400e}
+.kursi.kru{background:#14532d;border-color:#14532d;font-size:12px}
+.kursi.kru:before{background:#fff}
+.lorong{display:flex;align-items:center;justify-content:center;color:#7a8a7f;font-size:11px;font-weight:700}
+.mesin{grid-column:2/5;background:#374151;color:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;
+ font-size:12px;font-weight:700;padding:12px 6px;text-align:center}
+.pintu{background:#dc2626;color:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;
+ font-size:11px;font-weight:800;text-align:center;padding:8px 2px}
+.bangku{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:4px}
+.catatan{background:#fff;border:1px solid #cfd8cf;border-radius:14px;padding:14px 16px;margin-top:16px;font-size:14px;line-height:1.65}
+.catatan h2{font-size:16px;margin:0 0 8px;color:#14532d}
+.catatan ul{margin:6px 0;padding-left:20px}
+a{color:#14532d;font-weight:700}
+#hitung{font-weight:800;color:#b45309}
+button.reset{width:100%;min-height:48px;margin-top:12px;border:1px solid #14532d;background:#fff;color:#14532d;
+ border-radius:12px;font-weight:800;font-size:15px;cursor:pointer}
+</style></head><body><main>
+<h1>Layout Tempat Duduk Bus Non-BRT Kendal</h1>
+<p class="sub">Bus medium trayek Kendal–Mangkang / Sukorejo–Weleri. Susunan <b>2-2</b> dengan lorong tengah sempit,
+28 kursi penumpang + bangku belakang, sopir di kanan, pintu depan di kiri. Ketuk kursi untuk menandai terisi.
+Terisi: <span id="hitung">0</span> dari 28.</p>
+<div class="bus" id="bus"><div class="depan">▲ DEPAN BUS ▲</div></div>
+<button class="reset" id="reset">Kosongkan semua kursi</button>
+<section class="catatan"><h2>Dasar susunan ini</h2>
+<ul>
+<li>Video utama TikTok @sweety.9513: angkutan non-BRT Kendal–Mangkang, kursi biru berpasangan berlis kuning,
+pintu depan kiri oranye-merah, anak tangga logam hijau, tutup mesin di tengah depan, sopir sepuh di kanan.</li>
+<li>Video serupa @iniafijourney “Sukorejo-Weleri naik bus legend”: bus medium non-BRT paling jelas,
+baris 2-2 kiri-kanan, lorong tengah sempit, pegangan di atas sandaran, pintu depan kiri, sopir kanan.</li>
+<li>Jumlah baris mengikuti bus medium standar Indonesia: konfigurasi 2-2, kapasitas sekitar 29–31 kursi
+termasuk kru, ditutup bangku belakang melintang 5 kursi.</li>
+</ul>
+<p><b>Catatan jujur:</b> video utama hanya 11 detik dan frame-nya sempit, jadi jumlah baris persis dan
+bangku belakang bus itu tidak terlihat. Layout ini gabungan yang terlihat di video dan standar bus medium,
+bukan denah resmi satu unit tertentu.</p>
+<p>Sumber video:
+<a href="https://www.tiktok.com/@sweety.9513/video/7515100207395163400">Kendal–Mangkang non-BRT</a> ·
+<a href="https://www.tiktok.com/@iniafijourney/video/7639568770196835605">Sukorejo–Weleri bus legend</a> ·
+<a href="https://www.tiktok.com/@vistaholic/video/7488728939125296402">Bus Curug Sukorejo Kendal</a></p>
+</section></main>
+<script>
+const bus=document.getElementById('bus');let nomor=0;
+function kursi(label,kelas){
+  const b=document.createElement('button');b.className='kursi '+(kelas||'');
+  b.textContent=label;
+  if(!kelas)b.onclick=()=>{b.classList.toggle('terisi');hitung();};
+  return b;
+}
+function hitung(){document.getElementById('hitung').textContent=document.querySelectorAll('.kursi.terisi').length;}
+function baris(isi){
+  const d=document.createElement('div');d.className='baris';
+  isi.forEach(x=>d.appendChild(x));bus.appendChild(d);return d;
+}
+const lorong=()=>{const s=document.createElement('div');s.className='lorong';s.textContent='LORONG';return s;};
+// baris kabin depan: pintu kiri, tutup mesin tengah, sopir kanan
+const depan=document.createElement('div');depan.className='baris';
+const pintu=document.createElement('div');pintu.className='pintu';pintu.textContent='PINTU DEPAN';
+const mesin=document.createElement('div');mesin.className='mesin';mesin.textContent='TUTUP MESIN';
+depan.append(pintu,mesin,kursi('SOPIR','kru'));bus.appendChild(depan);
+// kursi kernet/kondektur kiri depan
+baris([kursi('KERNET','kru'),kursi(++nomor),lorong(),kursi(++nomor),kursi(++nomor)]);
+// 5 baris penuh 2-2
+for(let i=0;i<5;i++)baris([kursi(++nomor),kursi(++nomor),lorong(),kursi(++nomor),kursi(++nomor)]);
+// bangku belakang 5
+const belakang=document.createElement('div');belakang.className='bangku';
+for(let i=0;i<5;i++)belakang.appendChild(kursi(++nomor));
+bus.appendChild(belakang);
+const label=document.createElement('div');label.className='depan';label.style.margin='12px 0 0';
+label.textContent='BANGKU BELAKANG';bus.appendChild(label);
+document.getElementById('reset').onclick=()=>{
+  document.querySelectorAll('.kursi.terisi').forEach(k=>k.classList.remove('terisi'));hitung();};
+</script></body></html>
