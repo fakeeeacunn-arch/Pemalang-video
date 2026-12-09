@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Episode 01 — Babak 1: Terbangun di Masa Majapahit</title>
+<style>
+html,body{margin:0;height:100%;background:#10131f;font-family:system-ui,sans-serif;color:#fff}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;box-sizing:border-box}
+canvas{width:min(100%,177.78vh);aspect-ratio:16/9;background:#000;border-radius:10px;box-shadow:0 10px 40px #0009}
+#bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+button{background:#f2b33d;color:#201503;border:0;border-radius:999px;padding:12px 22px;font-size:17px;font-weight:700;cursor:pointer;min-height:48px}
+button.alt{background:#2b3350;color:#fff}
+#info{opacity:.85;font-size:14px}
+</style></head><body>
+<div id="wrap">
+<canvas id="c" width="1920" height="1080"></canvas>
+<div id="bar">
+<button id="play">▶ Putar Babak 1</button>
+<button id="again" class="alt">↺ Ulangi</button>
+<button id="full" class="alt">⛶ Layar Penuh</button>
+<span id="info">Pratinjau Babak 1 · 78 detik · subtitle narator orang ketiga · suara menyusul</span>
+</div></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+const W=1920,H=1080,DUR=78;
+let t0=null,playing=false,offset=0;
+const q=new URLSearchParams(location.search);
+if(q.has('t')){offset=parseFloat(q.get('t'))||0;}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,p)=>a+(b-a)*p;
+const ease=p=>p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+const seg=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+function rr(a,b,w,h,r){x.beginPath();x.roundRect(a,b,w,h,r);}
+function circ(a,b,r,c){x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill();}
+function ell(a,b,rx,ry,c){x.fillStyle=c;x.beginPath();x.ellipse(a,b,rx,ry,0,0,7);x.fill();}
+function line(a,b,c2,d,c,w){x.strokeStyle=c;x.lineWidth=w;x.lineCap='round';x.beginPath();x.moveTo(a,b);x.lineTo(c2,d);x.stroke();}
+function poly(p,c){x.fillStyle=c;x.beginPath();x.moveTo(p[0][0],p[0][1]);p.slice(1).forEach(v=>x.lineTo(v[0],v[1]));x.closePath();x.fill();}
+
+/* ---------- BAGAS: dua helai rambut berdiri, kaus biru, celana hijau, gelang hitam kiri ---------- */
+function bagas(cx,cy,s,pose,expr,flip){
+ x.save();x.translate(cx,cy);x.scale((flip?-1:1)*s,s);
+ const skin='#f2b183',hair='#26221f',blue='#2e7fd9',green='#4d9b57';
+ // kaki
+ line(-28,150,-34,225,skin,30);line(28,150,36,225,skin,30);
+ ell(-40,232,34,14,'#fff');ell(44,232,34,14,'#fff');
+ // celana pendek hijau
+ poly([[-58,78],[58,78],[50,162],[8,162],[0,118],[-8,162],[-50,162]],green);
+ // lengan (kiri = sisi penonton kanan bila tidak flip; gelang hitam di pergelangan kiri Bagas)
+ let la,ra;
+ if(pose==='wave'){la=[-95,95];ra=[105,-95];}
+ else if(pose==='think'){la=[-92,105];ra=[38,18];}
+ else if(pose==='point'){la=[-92,105];ra=[150,5];}
+ else if(pose==='rub'){la=[-70,20];ra=[70,20];}
+ else if(pose==='shrug'){la=[-125,35];ra=[125,35];}
+ else{la=[-95,110];ra=[95,110];}
+ // kaus biru
+ poly([[-62,-28],[62,-28],[58,88],[-58,88]],blue);
+ poly([[-62,-28],[-92,18],[-58,38],[-48,0]],blue);
+ poly([[62,-28],[92,18],[58,38],[48,0]],blue);
+ line(-70,22,la[0],la[1],skin,26);line(70,22,ra[0],ra[1],skin,26);
+ // gelang hitam tangan kiri Bagas (lengan kiri = -x dalam ruang lokal)
+ const gx=lerp(-70,la[0],.82),gy=lerp(22,la[1],.82);
+ x.strokeStyle='#151515';x.lineWidth=12;x.beginPath();x.arc(gx,gy,16,0,7);x.stroke();
+ circ(la[0],la[1],17,skin);circ(ra[0],ra[1],17,skin);
+ // kepala
+ circ(-78,-105,17,skin);circ(78,-105,17,skin);
+ circ(0,-112,82,skin);
+ // rambut + DUA helai berdiri
+ x.fillStyle=hair;x.beginPath();x.arc(0,-128,84,Math.PI,0);x.quadraticCurveTo(50,-168,0,-160);x.quadraticCurveTo(-55,-170,-84,-128);x.fill();
+ x.strokeStyle=hair;x.lineWidth=13;x.lineCap='round';
+ x.beginPath();x.moveTo(-14,-198);x.quadraticCurveTo(-26,-248,-6,-272);x.stroke();
+ x.beginPath();x.moveTo(16,-198);x.quadraticCurveTo(30,-246,52,-262);x.stroke();
+ // wajah
+ const ey=-108;
+ if(expr==='sleep'){line(-42,ey,-14,ey,'#333',7);line(14,ey,42,ey,'#333',7);}
+ else if(expr==='happy'){x.strokeStyle='#333';x.lineWidth=7;x.beginPath();x.arc(-28,ey+4,15,Math.PI,0);x.stroke();x.beginPath();x.arc(28,ey+4,15,Math.PI,0);x.stroke();}
+ else{circ(-28,ey,expr==='shock'?11:8,'#26221f');circ(28,ey,expr==='shock'?11:8,'#26221f');}
+ x.strokeStyle='#333';x.lineWidth=6;
+ if(expr==='shock'){x.beginPath();x.moveTo(-44,ey-34);x.quadraticCurveTo(-28,ey-44,-14,ey-34);x.stroke();x.beginPath();x.moveTo(44,ey-34);x.quadraticCurveTo(28,ey-44,14,ey-34);x.stroke();}
+ else if(expr==='confused'){x.beginPath();x.moveTo(-44,ey-24);x.lineTo(-14,ey-36);x.stroke();x.beginPath();x.moveTo(44,ey-36);x.lineTo(14,ey-24);x.stroke();}
+ ell(-52,-78,15,9,'#f49a8a88');ell(52,-78,15,9,'#f49a8a88');
+ if(expr==='happy'||expr==='smile'){x.beginPath();x.arc(0,-76,24,0.15*Math.PI,0.85*Math.PI);x.stroke();}
+ else if(expr==='shock'){ell(0,-66,13,17,'#7c3b2e');}
+ else if(expr==='confused'){x.beginPath();x.moveTo(-18,-64);x.quadraticCurveTo(0,-74,18,-64);x.stroke();}
+ else if(expr==='sleep'){ell(0,-68,9,6,'#7c3b2e');}
+ x.restore();
+}
+function villager(cx,cy,s,kind,walk){
+ x.save();x.translate(cx,cy);x.scale(s,s);
+ const skin='#c98a5e',sw=Math.sin(walk)*16;
+ line(-16,120,-16+sw,205,skin,22);line(16,120,16-sw,205,skin,22);
+ poly([[-42,20],[42,20],[36,132],[-36,132]],kind==='woman'?'#8a4b6e':'#7a5a35'); // kain lilit
+ line(-38,0,-66,78+sw*.4,skin,19);line(38,0,66,78-sw*.4,skin,19);
+ if(kind==='woman'){poly([[-44,-58],[44,-58],[42,28],[-42,28]],'#b06a8a');}
+ else{poly([[-40,-52],[40,-52],[42,28],[-42,28]],skin);}
+ circ(0,-92,46,skin);
+ if(kind==='woman'){circ(0,-140,26,'#2b211c');x.fillStyle='#2b211c';x.beginPath();x.arc(0,-104,47,Math.PI,0);x.fill();}
+ else{poly([[-44,-108],[44,-108],[38,-30],[24,-44],[18,-112],[-18,-112],[-24,-44],[-38,-30]],'#2b211c'); // rambut panjang
+  line(30,30,44,86,'#5a4632',9);poly([[44,86],[54,86],[47,112]],'#cfd4d8');} // keris kecil
+ circ(-15,-90,4.5,'#26221f');circ(15,-90,4.5,'#26221f');
+ x.strokeStyle='#5a3a28';x.lineWidth=4;x.beginPath();x.arc(0,-74,11,0.2*Math.PI,0.8*Math.PI);x.stroke();
+ x.restore();
+}
+function house(cx,cy,s,smoke){
+ x.save();x.translate(cx,cy);x.scale(s,s);
+ x.fillStyle='#a9825a';x.fillRect(-150,-40,300,190);
+ x.strokeStyle='#8a6a45';x.lineWidth=5;
+ for(let i=-120;i<=120;i+=40){x.beginPath();x.moveTo(i,-40);x.lineTo(i,150);x.stroke();}
+ poly([[-205,-40],[0,-185],[205,-40]],'#6e5636'); // atap ijuk
+ poly([[-205,-40],[0,-185],[205,-40],[160,-40],[0,-140],[-160,-40]],'#7d6540');
+ x.fillStyle='#4a3826';x.fillRect(-38,35,76,115);
+ x.fillStyle='#ffe1a0';x.fillRect(-118,10,52,52);x.fillRect(66,10,52,52);
+ if(smoke)for(let i=0;i<5;i++){const p=((smoke+i*.2)%1);ell(90+Math.sin(p*7)*16,-190-p*150,20+p*36,15+p*26,'rgba(240,240,240,'+(.55*(1-p))+')');}
+ x.restore();
+}
+function candi(cx,cy,s){
+ x.save();x.translate(cx,cy);x.scale(s,s);
+ const brick='#9c4a38',dark='#7e3a2c';
+ [[-150,0,300,70],[-118,-72,236,72],[-86,-142,172,70],[-54,-208,108,66],[-26,-268,52,60]].forEach((r,i)=>{
+  x.fillStyle=i%2?dark:brick;x.fillRect(r[0],r[1],r[2],r[3]);
+  x.strokeStyle='#6e3125';x.lineWidth=3;for(let yy=r[1]+18;yy<r[1]+r[3];yy+=18){x.beginPath();x.moveTo(r[0],yy);x.lineTo(r[0]+r[2],yy);x.stroke();}});
+ poly([[-16,-268],[16,-268],[0,-330]],dark);
+ x.fillStyle='#3d241c';x.fillRect(-24,-58,48,58);
+ x.restore();
+}
+function subtitle(t){
+ const subs=[
+ [0.5,7,"Narator: Malam itu, Bagas tertidur sambil membaca buku sejarah."],
+ [7,14,"Narator: Halaman yang terbuka bercerita tentang Hayam Wuruk dan Mahapatih Gajah Mada."],
+ [14,21,"Narator: Bagas kira ia akan langsung paham, karena Bagas orang Jawa. Tapi Jawa masa Majapahit... berbeda."],
+ [25,32,"Narator: Kentongan berbunyi. Ayam berkokok. Bagas terbangun... tapi bukan di kamarnya."],
+ [32,38,"Narator: Kasurnya tikar. Dindingnya bambu. Bagas memanggil ibunya dengan bahasa Jawa paling sopan."],
+ [38,43,"Bagas: “Bu? Yah? Kula sampun tangi...”"],
+ [43,48,"Narator: Tidak ada yang menjawab. Pakaian tidurnya masih sama, gelang hitamnya masih ada."],
+ [48,52,"Bagas: “Lho... ini bukan kamarku.”"],
+ [53,60,"Narator: Bagas membuka pintu kayu itu perlahan. Di depannya terbentang dunia yang belum pernah ia lihat."],
+ [60,67,"Narator: Sawah yang diairi rapi, rumah kayu dan bambu, orang berkain lilit, dan candi bata merah di kejauhan."],
+ [67,73,"Narator: Bagas menelan ludah. Ia orang Jawa, tapi Jawa yang ini... bukan Jawanya."],
+ [73,77.5,"Bagas berbisik: “Ini Jawa... tapi bukan Jawaku.”"]];
+ const s=subs.find(v=>t>=v[0]&&t<v[1]);if(!s)return;
+ x.font='600 43px system-ui,sans-serif';x.textAlign='center';
+ const words=s[2].split(' ');let lines=[''];
+ words.forEach(w=>{if(x.measureText(lines[lines.length-1]+' '+w).width>1500)lines.push(w);else lines[lines.length-1]+=(lines[lines.length-1]?' ':'')+w;});
+ const bh=lines.length*56+34;
+ x.fillStyle='rgba(8,10,18,.78)';rr(150,H-bh-28,W-300,bh,22);x.fill();
+ x.fillStyle='#fff';lines.forEach((l,i)=>x.fillText(l,W/2,H-bh+42+i*56));
+}
+function fade(t,a,b){const p=seg(t,a,b);x.fillStyle='rgba(0,0,0,'+p+')';x.fillRect(0,0,W,H);}
+
+function scene1(t){
+ x.fillStyle='#1b2440';x.fillRect(0,0,W,H);
+ x.fillStyle='#232f52';x.fillRect(0,760,W,320);
+ // jendela + bulan
+ x.fillStyle='#0e1830';rr(1380,90,380,460,18);x.fill();
+ for(let i=0;i<40;i++)circ(1405+((i*137+((i*i*29)%90))%335),115+((i*89+((i*i*17)%70))%410),2.4,'#dfe8ff');
+ circ(1640,215,62,'#f5eeda');circ(1618,198,54,'#0e1830');
+ x.strokeStyle='#3d4a75';x.lineWidth=16;x.strokeRect(1380,90,380,460);
+ line(1570,90,1570,550,'#3d4a75',10);line(1380,320,1760,320,'#3d4a75',10);
+ // kamera geser buku -> wajah: geser dunia
+ const pan=ease(seg(t,2,18));
+ x.save();x.translate(lerp(260,-140,pan),0);
+ // meja + buku sejarah
+ x.fillStyle='#5a4030';x.fillRect(120,700,520,42);x.fillRect(160,742,36,150);x.fillRect(560,742,36,150);
+ x.save();x.translate(380,690);x.rotate(-.04);
+ poly([[0,0],[-210,-38],[-210,26],[0,58]],'#f3e5c3');poly([[0,0],[210,-38],[210,26],[0,58]],'#fbf0d2');
+ const flip=Math.sin(t*1.4)*.5+.5;
+ poly([[0,0],[lerp(200,-200,flip),-38],[lerp(200,-200,flip),26],[0,58]],'#fff6dc');
+ x.fillStyle='#8a4a32';x.font='700 34px Georgia,serif';x.textAlign='center';
+ x.fillText('MAJAPAHIT',-105,8);x.font='26px Georgia,serif';x.fillText('Hayam Wuruk',105,-2);x.fillText('Gajah Mada',105,30);
+ candi(-105,-58,.32);
+ x.restore();
+ // ranjang + Bagas tidur bernapas
+ x.fillStyle='#4a5f9e';rr(760,640,820,190,36);x.fill();
+ x.fillStyle='#e8ecf7';rr(790,600,250,110,40);x.fill();
+ const br=Math.sin(t*1.8)*9;
+ x.fillStyle='#f2b183';circ(925,645,74,'#f2b183');
+ x.fillStyle='#26221f';x.beginPath();x.arc(925,628,76,Math.PI,0);x.fill();
+ x.strokeStyle='#26221f';x.lineWidth=12;x.lineCap='round';
+ x.beginPath();x.moveTo(905,560);x.quadraticCurveTo(892,516,910,492);x.stroke();
+ x.beginPath();x.moveTo(940,560);x.quadraticCurveTo(955,518,978,500);x.stroke();
+ line(885,650,912,650,'#333',6);line(940,650,967,650,'#333',6);
+ ell(926,682,10,7,'#7c3b2e');
+ x.fillStyle='#2e7fd9';rr(985,612+br*.3,590,205-br,44);x.fill();
+ x.fillStyle='#4d9b57';rr(985,612+br*.3,590,58,28);x.fill();
+ x.font='700 44px system-ui';x.fillStyle='#cfe0ff';x.textAlign='left';
+ x.fillText('z',1015,560-((t*22)%70));x.fillText('z',1055,520-((t*22+30)%80));
+ x.restore();
+ if(t>21)fade(t,21,24);
+}
+function scene2(t){
+ const lt=t-24;
+ x.fillStyle='#c9a06b';x.fillRect(0,0,W,H);
+ // dinding anyaman bambu
+ x.strokeStyle='#a67c4e';x.lineWidth=7;
+ for(let i=0;i<W;i+=92){x.beginPath();x.moveTo(i,0);x.lineTo(i+46,H);x.stroke();x.beginPath();x.moveTo(i+46,0);x.lineTo(i,H);x.stroke();}
+ x.fillStyle='#8a6a45';x.fillRect(0,850,W,230);
+ // cahaya celah
+ for(let i=0;i<5;i++){poly([[250+i*330,0],[390+i*330,0],[620+i*330,H],[430+i*330,H]],'rgba(255,226,160,.20)');}
+ // debu melayang
+ for(let i=0;i<46;i++){const px=(i*173+lt*22)%W,py=120+((i*97+lt*13)%700);circ(px,py,3.2,'rgba(255,244,210,.75)');}
+ // tikar
+ x.save();x.translate(960,905);x.transform(1,0,-.18,.42,0,0);
+ x.fillStyle='#d9b878';x.fillRect(-560,-260,1120,520);
+ x.strokeStyle='#b28c4e';x.lineWidth=8;for(let i=-520;i<560;i+=70){x.beginPath();x.moveTo(i,-260);x.lineTo(i,260);x.stroke();}
+ x.restore();
+ // kendi
+ ell(1560,842,92,112,'#9c5a3c');x.fillStyle='#7e452c';x.fillRect(1518,706,84,62);ell(1560,706,52,18,'#5e3320');
+ ell(330,872,64,78,'#a86644');
+ // Bagas: tidur -> duduk -> berdiri bingung menoleh
+ const up=ease(seg(lt,2,7));
+ const bx=960,by=lerp(800,560,up),bs=lerp(.92,1.18,up);
+ if(up<.55){ // berbaring/duduk mengucek mata
+   bagas(bx,by+120,bs,'rub',lt<4?'sleep':'confused');
+ }else{
+   const look=Math.sin(lt*1.5);
+   const pose=lt>17?'shrug':(look>.45?'point':'think');
+   bagas(bx+look*26,by,bs,pose,lt>17?'shock':'confused');
+   if(lt>8&&lt<17){x.font='800 92px system-ui';x.fillStyle='#fff';x.strokeStyle='#7a4a22';x.lineWidth=10;
+     x.textAlign='center';x.strokeText('?',bx+190,by-330+Math.sin(lt*3)*10);x.fillText('?',bx+190,by-330+Math.sin(lt*3)*10);}
+ }
+ // zoom pelan: vignette menguat
+ const vg=x.createRadialGradient(960,540,420,960,540,1150);
+ vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(60,35,10,'+(.12+seg(lt,8,24)*.25)+')');
+ x.fillStyle=vg;x.fillRect(0,0,W,H);
+ if(lt>24)fade(t,48,50);
+}
+function scene3(t){
+ const lt=t-50;
+ // langit pagi
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#aee1f5');g.addColorStop(.55,'#fdf0c8');g.addColorStop(1,'#f7d99a');
+ x.fillStyle=g;x.fillRect(0,0,W,H);
+ circ(1690,150,74,'#ffd95e');
+ for(let i=0;i<6;i++){const cx=((i*430+lt*18)%2300)-200;ell(cx,130+i*36,120,34,'rgba(255,255,255,.9)');ell(cx+80,118+i*36,86,28,'rgba(255,255,255,.9)');}
+ // panorama geser
+ const pan=ease(seg(lt,3,20));
+ x.save();x.translate(lerp(180,-260,pan),0);
+ // gunung + candi jauh
+ poly([[80,560],[520,240],[900,560]],'#7fae8e');poly([[650,560],[1080,300],[1500,560]],'#93bd9b');
+ candi(1740,585,1.05);
+ // sawah beririgasi
+ x.fillStyle='#69b96a';x.fillRect(-300,560,2600,520);
+ for(let r=0;r<5;r++){x.fillStyle=r%2?'#7cc977':'#5cab60';x.fillRect(-300,585+r*96,2600,72);}
+ x.strokeStyle='#bfe8ef';x.lineWidth=15;
+ for(let r=0;r<5;r++){x.beginPath();x.moveTo(-300,665+r*96);x.bezierCurveTo(500,635+r*96,1200,695+r*96,2300,655+r*96);x.stroke();}
+ x.strokeStyle='#4e8f4c';x.lineWidth=5;
+ for(let i=0;i<130;i++){const px=-200+((i*149)%2400),py=610+((i*83)%430);line(px,py,px-7,py-30,'#3f7f42',4);line(px,py,px+8,py-34,'#3f7f42',4);}
+ // jalan tanah
+ poly([[620,1080],[980,640],[1120,640],[1420,1080]],'#c9a06b');
+ // rumah-rumah
+ house(330,650,.92,lt*.14);house(1430,625,.78,lt*.11+.4);house(1960,680,1.0,lt*.13+.7);
+ // warga berjalan
+ villager(760+Math.sin(lt*.7)*130,760,.92,'man',lt*7);
+ villager(1180+Math.cos(lt*.55)*160,800,.88,'woman',lt*6+2);
+ villager(1520+Math.sin(lt*.45+2)*110,745,.72,'man',lt*8+4);
+ // petani memanggul cangkul
+ const fx=980+Math.sin(lt*.5)*70;
+ villager(fx,815,.95,'man',lt*6.5+1);
+ line(fx+52,735,fx+150,640,'#7a5a35',13);poly([[fx+150,640],[fx+196,640],[fx+178,692]],'#9aa3ab');
+ // burung
+ for(let i=0;i<7;i++){const bx2=((i*340+lt*95)%2400)-240,by2=170+((i*53)%170)+Math.sin(lt*3+i)*12;
+  x.strokeStyle='#33506e';x.lineWidth=6;x.beginPath();x.arc(bx2-24,by2,24,Math.PI*1.15,Math.PI*1.85);x.stroke();
+  x.beginPath();x.arc(bx2+24,by2,24,Math.PI*1.15,Math.PI*1.85);x.stroke();}
+ x.restore();
+ // pintu + Bagas kecil di depan pintu (kiri)
+ x.fillStyle='#6e5636';x.fillRect(70,300,300,640);
+ x.fillStyle='#4a3826';x.fillRect(105,345,230,595);
+ const door=ease(seg(lt,0,2.5));
+ x.save();x.translate(105,0);x.transform(1-door*.82,0,0,1,0,0);
+ x.fillStyle='#8a6a45';x.fillRect(0,345,230,595);
+ x.strokeStyle='#6e5636';x.lineWidth=6;for(let i=38;i<230;i+=48){x.beginPath();x.moveTo(i,345);x.lineTo(i,940);x.stroke();}
+ circ(196,650,13,'#3d2c1c');x.restore();
+ poly([[35,300],[220,175],[405,300]],'#5e4a2e');
+ if(lt<3){x.fillStyle='rgba(255,246,200,'+(.85*(1-lt/3))+')';x.fillRect(0,0,W,H);}
+ const emerge=ease(seg(lt,1.5,5));
+ bagas(lerp(215,470,emerge),800,.98,lt>21?'think':'shrug',lt>21?'confused':'shock');
+ if(lt>24.5){x.fillStyle='rgba(16,19,31,'+seg(lt,24.5,27)+')';x.fillRect(0,0,W,H);
+  x.fillStyle='#fff';x.font='800 76px system-ui';x.textAlign='center';
+  x.fillText('BABAK 1 SELESAI',960,500);x.font='42px system-ui';
+  x.fillText('Pratinjau menunggu ACC Tuan Blasak',960,575);}
+}
+function draw(t){
+ x.clearRect(0,0,W,H);
+ if(t<24)scene1(t);else if(t<50)scene2(t);else scene3(t);
+ subtitle(t);
+ // penanda adegan kecil
+ x.font='600 27px system-ui';x.textAlign='left';x.fillStyle='rgba(255,255,255,.92)';
+ const lab=t<24?'Adegan 1.1 · Kamar masa kini':t<50?'Adegan 1.2 · Bilik bambu':'Adegan 1.3 · Desa Majapahit';
+ x.fillStyle='rgba(8,10,18,.55)';rr(28,26,x.measureText(lab).width+44,52,26);x.fill();
+ x.fillStyle='#fff';x.fillText(lab,50,62);
+}
+function frame(now){
+ if(playing){if(t0===null)t0=now;let t=offset+(now-t0)/1000;
+  if(t>=DUR){t=DUR;playing=false;document.getElementById('play').textContent='▶ Putar Lagi';offset=0;t0=null;}
+  draw(t);}
+ requestAnimationFrame(frame);
+}
+draw(offset);
+requestAnimationFrame(frame);
+const playBtn=document.getElementById('play');
+playBtn.onclick=()=>{if(playing){offset=offset+(performance.now()-t0)/1000;t0=null;playing=false;playBtn.textContent='▶ Lanjutkan';}
+ else{playing=true;t0=null;playBtn.textContent='⏸ Jeda';}};
+document.getElementById('again').onclick=()=>{offset=0;t0=null;playing=true;playBtn.textContent='⏸ Jeda';draw(0);};
+document.getElementById('full').onclick=()=>{const w=document.getElementById('wrap');if(document.fullscreenElement)document.exitFullscreen();else w.requestFullscreen&&w.requestFullscreen();};
+if(q.get('play')==='1'){playing=true;playBtn.textContent='⏸ Jeda';}
+</script></body></html>
