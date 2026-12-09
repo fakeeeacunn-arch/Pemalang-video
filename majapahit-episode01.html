@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Episode 01 - Terbangun di Masa Majapahit</title>
+<style>body{margin:0;font-family:sans-serif;background:#101820;color:#fff}header{padding:14px}h1{font-size:20px;margin:0 0 4px}nav{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:0 14px 14px}button{padding:12px;border:0;border-radius:10px;background:#1d6fb8;color:#fff;font-size:16px;text-align:left}button.aktif{background:#e0a800;color:#111}iframe{width:100%;height:72vh;border:0;background:#000}</style></head>
+<body><header><h1>Episode 01: Apa yang Akan Terjadi Jika Kita Terbangun di Masa Majapahit?</h1><div>Bagas Amadhangi Jagat - 6 babak, total 9,9 menit. Pilih babak lalu tekan Putar.</div></header>
+<nav><button onclick="muat(1)">Babak 1<br><small>Terbangun di Zaman yang Salah</small></button>
+<button onclick="muat(2)">Babak 2<br><small>Bahasa yang Tidak Nyambung</small></button>
+<button onclick="muat(3)">Babak 3<br><small>Pasar, Kepeng, dan Aksara Kawi</small></button>
+<button onclick="muat(4)">Babak 4<br><small>Prajurit dan Sumpah Palapa</small></button>
+<button onclick="muat(5)">Babak 5<br><small>Gotong Royong Tanggul</small></button>
+<button onclick="muat(6)">Babak 6<br><small>Malam, Bintang, dan Pulang</small></button></nav><iframe id="layar" allow="autoplay; fullscreen" allowfullscreen></iframe>
+<script>const v={1: 4, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1};function muat(n){document.getElementById('layar').src='majapahit-babak'+n+'.html?v='+v[n];document.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('aktif',i==n-1));}muat(1);</script>
+</body></html>
